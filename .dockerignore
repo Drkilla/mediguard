@@ -1,0 +1,13 @@
+.git
+.github
+.idea
+.vscode
+var/
+vendor/
+node_modules/
+docker-compose.yml
+docker-compose.override.yml
+Makefile
+README.md
+.env.local
+.env.*.local

@@ -9,6 +9,7 @@ RUN apk add --no-cache \
     libpq-dev \
     rabbitmq-c-dev \
     linux-headers \
+    poppler-utils \
     $PHPIZE_DEPS
 
 # Extensions PHP (RUN separees — opcache deja builtin dans 8.5-fpm-alpine)

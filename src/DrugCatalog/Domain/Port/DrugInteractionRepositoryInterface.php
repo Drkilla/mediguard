@@ -15,6 +15,15 @@ use App\DrugCatalog\Domain\Model\DrugInteraction;
 interface DrugInteractionRepositoryInterface
 {
     /**
+     * Persiste une interaction (upsert sur le couple substance_a, substance_b).
+     *
+     * L'ordre des substances est directionnel et preserve depuis le Thesaurus :
+     * substanceA = protagoniste (contexte), substanceB = substance ajoutee.
+     * La bidirectionnalite est geree cote lecture par findBySubstances.
+     */
+    public function save(DrugInteraction $interaction): void;
+
+    /**
      * Recherche l'interaction entre deux substances/classes (ordre indifferent).
      */
     public function findBySubstances(string $substanceA, string $substanceB): ?DrugInteraction;

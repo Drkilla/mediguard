@@ -15,7 +15,7 @@
 - [x] Read models Drug + DrugInteraction + migration
 - [x] Import BDPM (15 033 médicaments importés)
 - [x] Normalisation des substances actives (BDPM saline → DCI ANSM)
-- [ ] Import Thésaurus ANSM (interactions)
+- [x] Import Thésaurus ANSM (interactions) — parser colonnaire pdftotext -layout, 3222 interactions importées
 - [ ] Ports de lookup (par substance, interactions)
 - [ ] Tests cas cliniques réels
 
@@ -28,6 +28,6 @@
 - Normalisation DCI : stratégie hybride FT ANSM (priorité) + regex fallback sur sels/hydrates
 
 ## Stats
-- Tests : 112 tests, 252 assertions
+- Tests : 127 tests, 322 assertions
 - PHP 8.5.4 / Symfony 7.4 LTS
 - PHPStan level 8

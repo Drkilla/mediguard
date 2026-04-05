@@ -10,6 +10,8 @@ parameters:
     bdpm.cis_url: 'https://base-donnees-publique.medicaments.gouv.fr/index.php/download/file/CIS_bdpm.txt'
     bdpm.compo_url: 'https://base-donnees-publique.medicaments.gouv.fr/index.php/download/file/CIS_COMPO_bdpm.txt'
     bdpm.download_dir: '%kernel.project_dir%/var/bdpm'
+    ansm.thesaurus_url: 'https://ansm.sante.fr/uploads/2023/08/18/20230818-thesaurus-referentiel-des-interaction-medicamenteuses-aout-2023.pdf'
+    ansm.download_dir: '%kernel.project_dir%/var/ansm'
 
 services:
     # default configuration for services in *this* file
@@ -64,6 +66,14 @@ services:
             $compoUrl: '%bdpm.compo_url%'
             $downloadDir: '%bdpm.download_dir%'
 
+    # Drug Catalog — Thesaurus ANSM downloader + extractor
+    App\DrugCatalog\Infrastructure\Http\ThesaurusDownloader:
+        arguments:
+            $pdfUrl: '%ansm.thesaurus_url%'
+            $downloadDir: '%ansm.download_dir%'
+    App\DrugCatalog\Infrastructure\Import\PdfTextExtractor:
+        alias: App\DrugCatalog\Infrastructure\Import\PdfToTextConverter
+
 when@test:
     services:
         _defaults:
@@ -97,6 +107,10 @@ when@test:
 
         App\DrugCatalog\Domain\Port\DrugInteractionRepositoryInterface:
             alias: App\DrugCatalog\Infrastructure\Persistence\DoctrineDrugInteractionRepository
+            public: true
+
+        App\DrugCatalog\Infrastructure\Import\PdfTextExtractor:
+            alias: App\DrugCatalog\Infrastructure\Import\PdfToTextConverter
             public: true
 
         # Fixtures de test pour valider la configuration des bus CQRS

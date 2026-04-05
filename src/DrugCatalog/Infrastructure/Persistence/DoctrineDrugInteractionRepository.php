@@ -21,6 +21,31 @@ final readonly class DoctrineDrugInteractionRepository implements DrugInteractio
     ) {
     }
 
+    public function save(DrugInteraction $interaction): void
+    {
+        $this->connection->executeStatement(
+            <<<'SQL'
+                INSERT INTO drug_interactions
+                    (substance_a, substance_b, severity, clinical_risk, mechanism, recommendation)
+                VALUES
+                    (:substance_a, :substance_b, :severity, :clinical_risk, :mechanism, :recommendation)
+                ON CONFLICT ON CONSTRAINT uniq_di_pair DO UPDATE SET
+                    severity       = EXCLUDED.severity,
+                    clinical_risk  = EXCLUDED.clinical_risk,
+                    mechanism      = EXCLUDED.mechanism,
+                    recommendation = EXCLUDED.recommendation
+            SQL,
+            [
+                'substance_a' => mb_strtoupper(trim($interaction->substanceA)),
+                'substance_b' => mb_strtoupper(trim($interaction->substanceB)),
+                'severity' => $interaction->severity->value,
+                'clinical_risk' => $interaction->clinicalRisk,
+                'mechanism' => $interaction->mechanism,
+                'recommendation' => $interaction->recommendation,
+            ],
+        );
+    }
+
     public function findBySubstances(string $substanceA, string $substanceB): ?DrugInteraction
     {
         $row = $this->connection->fetchAssociative(

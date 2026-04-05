@@ -1,0 +1,83 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\DrugCatalog\Infrastructure\Persistence;
+
+use App\DrugCatalog\Domain\Model\DrugInteraction;
+use App\DrugCatalog\Domain\Model\Severity;
+use App\DrugCatalog\Domain\Port\DrugInteractionRepositoryInterface;
+use Doctrine\DBAL\Connection;
+
+/**
+ * Adapter Doctrine DBAL pour la lecture du read model "drug_interactions".
+ *
+ * L'ecriture (import du Thesaurus ANSM) sera introduite au Cycle 3.
+ */
+final readonly class DoctrineDrugInteractionRepository implements DrugInteractionRepositoryInterface
+{
+    public function __construct(
+        private Connection $connection,
+    ) {
+    }
+
+    public function findBySubstances(string $substanceA, string $substanceB): ?DrugInteraction
+    {
+        $row = $this->connection->fetchAssociative(
+            <<<'SQL'
+                SELECT * FROM drug_interactions
+                WHERE (substance_a = :a AND substance_b = :b)
+                   OR (substance_a = :b AND substance_b = :a)
+                LIMIT 1
+            SQL,
+            ['a' => $substanceA, 'b' => $substanceB],
+        );
+
+        if (false === $row) {
+            return null;
+        }
+
+        return $this->hydrate($row);
+    }
+
+    public function findBySubstance(string $substance): array
+    {
+        /** @var list<array<string, mixed>> $rows */
+        $rows = $this->connection->fetchAllAssociative(
+            <<<'SQL'
+                SELECT * FROM drug_interactions
+                WHERE substance_a = :s OR substance_b = :s
+                ORDER BY severity, substance_a, substance_b
+            SQL,
+            ['s' => $substance],
+        );
+
+        return array_map($this->hydrate(...), $rows);
+    }
+
+    /**
+     * @param array<string, mixed> $row
+     */
+    private function hydrate(array $row): DrugInteraction
+    {
+        \assert(\is_int($row['id']) || \is_string($row['id']));
+        \assert(\is_string($row['substance_a']));
+        \assert(\is_string($row['substance_b']));
+        \assert(\is_string($row['severity']));
+        \assert(\is_string($row['clinical_risk']));
+        \assert(\is_string($row['recommendation']));
+
+        $mechanism = $row['mechanism'];
+        \assert(null === $mechanism || \is_string($mechanism));
+
+        return new DrugInteraction(
+            id: (int) $row['id'],
+            substanceA: $row['substance_a'],
+            substanceB: $row['substance_b'],
+            severity: Severity::from($row['severity']),
+            clinicalRisk: $row['clinical_risk'],
+            mechanism: $mechanism,
+            recommendation: $row['recommendation'],
+        );
+    }
+}

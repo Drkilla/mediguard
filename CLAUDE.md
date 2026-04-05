@@ -46,3 +46,6 @@ Lire docs/mediguard-architecture.md pour le Context Map, le tactical design et l
 
 ## PHPStan
 Jamais de mixed pour satisfaire PHPStan. Corriger le call site, pas la signature.
+
+## Référence projet
+Lire PROGRESS.md pour l'état actuel du projet et les décisions prises.

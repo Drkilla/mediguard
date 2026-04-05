@@ -37,9 +37,19 @@ interface DrugRepositoryInterface
     public function searchByName(string $query, int $limit = 20): array;
 
     /**
-     * Retourne toutes les specialites contenant une substance active donnee.
+     * Retourne toutes les specialites contenant une substance active donnee
+     * dans sa forme BDPM d'origine (ex : "WARFARINE SODIQUE").
      *
      * @return array<int, Drug>
      */
     public function findBySubstance(ActiveSubstance $substance): array;
+
+    /**
+     * Retourne toutes les specialites dont la DCI normalisee correspond.
+     * Utilise par InteractionAnalysis pour matcher les interactions du
+     * Thesaurus ANSM (indexees par DCI simplifiee, ex : "WARFARINE").
+     *
+     * @return array<int, Drug>
+     */
+    public function findByNormalizedSubstance(ActiveSubstance $substance): array;
 }

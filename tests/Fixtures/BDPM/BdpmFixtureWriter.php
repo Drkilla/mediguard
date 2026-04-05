@@ -41,7 +41,7 @@ final class BdpmFixtureWriter
     }
 
     /**
-     * @param list<array{cis: string, substance: string, dosage: string, nature: string}> $components
+     * @param list<array{cis: string, substance: string, dosage: string, nature: string, numLien?: string}> $components
      */
     public static function writeCompo(string $path, array $components): void
     {
@@ -55,7 +55,7 @@ final class BdpmFixtureWriter
                 $c['dosage'],
                 'un comprime',
                 $c['nature'],
-                '1',
+                $c['numLien'] ?? '1',
             ]);
         }
 

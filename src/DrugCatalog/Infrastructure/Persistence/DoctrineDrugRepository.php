@@ -32,19 +32,24 @@ final readonly class DoctrineDrugRepository implements DrugRepositoryInterface
             static fn (ActiveSubstance $s): string => $s->name(),
             $drug->activeSubstances,
         );
+        $normalizedSubstances = array_map(
+            static fn (ActiveSubstance $s): string => $s->name(),
+            $drug->normalizedSubstances,
+        );
 
         $this->connection->executeStatement(
             <<<'SQL'
                 INSERT INTO drugs (
-                    cis_code, denomination, active_substances, atc_code,
+                    cis_code, denomination, active_substances, normalized_substances, atc_code,
                     administration_routes, marketing_status, updated_at
                 ) VALUES (
-                    :cis, :denomination, :substances::jsonb, :atc,
+                    :cis, :denomination, :substances::jsonb, :normalized::jsonb, :atc,
                     :routes::jsonb, :status, :updated_at
                 )
                 ON CONFLICT (cis_code) DO UPDATE SET
                     denomination = EXCLUDED.denomination,
                     active_substances = EXCLUDED.active_substances,
+                    normalized_substances = EXCLUDED.normalized_substances,
                     atc_code = EXCLUDED.atc_code,
                     administration_routes = EXCLUDED.administration_routes,
                     marketing_status = EXCLUDED.marketing_status,
@@ -54,6 +59,7 @@ final readonly class DoctrineDrugRepository implements DrugRepositoryInterface
                 'cis' => $drug->cisCode->toString(),
                 'denomination' => $drug->denomination,
                 'substances' => json_encode($substances, \JSON_THROW_ON_ERROR | \JSON_UNESCAPED_UNICODE),
+                'normalized' => json_encode($normalizedSubstances, \JSON_THROW_ON_ERROR | \JSON_UNESCAPED_UNICODE),
                 'atc' => $drug->atcCode,
                 'routes' => json_encode($drug->administrationRoutes, \JSON_THROW_ON_ERROR | \JSON_UNESCAPED_UNICODE),
                 'status' => $drug->marketingStatus->value,
@@ -103,6 +109,21 @@ final readonly class DoctrineDrugRepository implements DrugRepositoryInterface
         return array_map($this->hydrate(...), $rows);
     }
 
+    public function findByNormalizedSubstance(ActiveSubstance $substance): array
+    {
+        /** @var list<array<string, mixed>> $rows */
+        $rows = $this->connection->fetchAllAssociative(
+            <<<'SQL'
+                SELECT * FROM drugs
+                WHERE normalized_substances @> :needle::jsonb
+                ORDER BY denomination
+            SQL,
+            ['needle' => json_encode([$substance->name()], \JSON_THROW_ON_ERROR | \JSON_UNESCAPED_UNICODE)],
+        );
+
+        return array_map($this->hydrate(...), $rows);
+    }
+
     /**
      * @param array<string, mixed> $row
      */
@@ -111,11 +132,14 @@ final readonly class DoctrineDrugRepository implements DrugRepositoryInterface
         \assert(\is_string($row['cis_code']));
         \assert(\is_string($row['denomination']));
         \assert(\is_string($row['active_substances']));
+        \assert(\is_string($row['normalized_substances']));
         \assert(\is_string($row['marketing_status']));
         \assert(\is_string($row['updated_at']));
 
         /** @var list<string> $substances */
         $substances = json_decode($row['active_substances'], true, 512, \JSON_THROW_ON_ERROR);
+        /** @var list<string> $normalizedSubstances */
+        $normalizedSubstances = json_decode($row['normalized_substances'], true, 512, \JSON_THROW_ON_ERROR);
 
         $routes = [];
         if (null !== $row['administration_routes']) {
@@ -131,6 +155,7 @@ final readonly class DoctrineDrugRepository implements DrugRepositoryInterface
             cisCode: CISCode::fromString($row['cis_code']),
             denomination: $row['denomination'],
             activeSubstances: array_map(ActiveSubstance::fromString(...), $substances),
+            normalizedSubstances: array_map(ActiveSubstance::fromString(...), $normalizedSubstances),
             atcCode: $atc,
             administrationRoutes: $routes,
             marketingStatus: MarketingStatus::from($row['marketing_status']),

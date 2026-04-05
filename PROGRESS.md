@@ -14,6 +14,7 @@
 ## Phase 1 : Drug Catalog (en cours)
 - [x] Read models Drug + DrugInteraction + migration
 - [x] Import BDPM (15 033 médicaments importés)
+- [x] Normalisation des substances actives (BDPM saline → DCI ANSM)
 - [ ] Import Thésaurus ANSM (interactions)
 - [ ] Ports de lookup (par substance, interactions)
 - [ ] Tests cas cliniques réels
@@ -24,8 +25,9 @@
 - StopReason/ModificationReason : VOs obligatoires dans les events
 - stoppedBy/modifiedBy : UserId obligatoire dans chaque event de mutation
 - Drug Catalog : supporting context, pas d'Event Sourcing, import batch BDPM
+- Normalisation DCI : stratégie hybride FT ANSM (priorité) + regex fallback sur sels/hydrates
 
 ## Stats
-- Tests : 93 tests, 210 assertions
+- Tests : 112 tests, 252 assertions
 - PHP 8.5.4 / Symfony 7.4 LTS
 - PHPStan level 8

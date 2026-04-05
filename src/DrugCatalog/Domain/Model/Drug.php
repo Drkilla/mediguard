@@ -19,17 +19,24 @@ use App\SharedKernel\Domain\CISCode;
 final readonly class Drug
 {
     /**
-     * @param array<int, ActiveSubstance> $activeSubstances au moins une substance
+     * @param array<int, ActiveSubstance> $activeSubstances     forme saline telle que stockee en BDPM (au moins une)
+     * @param array<int, ActiveSubstance> $normalizedSubstances DCI normalisee (meme ordre, meme cardinalite que $activeSubstances)
      * @param array<int, string>          $administrationRoutes voies d'administration (voie orale, IV, etc.)
      */
     public function __construct(
         public CISCode $cisCode,
         public string $denomination,
         public array $activeSubstances,
+        public array $normalizedSubstances,
         public ?string $atcCode,
         public array $administrationRoutes,
         public MarketingStatus $marketingStatus,
         public \DateTimeImmutable $updatedAt,
     ) {
+        if (\count($activeSubstances) !== \count($normalizedSubstances)) {
+            throw new \InvalidArgumentException(
+                'Drug: activeSubstances et normalizedSubstances doivent avoir la meme cardinalite',
+            );
+        }
     }
 }

@@ -154,6 +154,30 @@ final class ImportBDPMDrugsHandlerTest extends KernelTestCase
     }
 
     #[Test]
+    public function it_finds_drugs_by_normalized_substance_dci(): void
+    {
+        // Given — WARFARINE SODIQUE (forme BDPM) + DCI normalisee WARFARINE
+        BdpmFixtureWriter::writeCis($this->fixtureDir.'/CIS_bdpm.txt', [
+            ['cis' => '63245753', 'denomination' => 'COUMADINE 5 mg', 'routes' => 'orale', 'status' => 'Autorisation active'],
+        ]);
+        BdpmFixtureWriter::writeCompo($this->fixtureDir.'/CIS_COMPO_bdpm.txt', [
+            ['cis' => '63245753', 'substance' => 'WARFARINE SODIQUE', 'dosage' => '5 mg', 'nature' => 'SA'],
+        ]);
+        $this->dispatchImport();
+
+        // When — recherche par DCI normalisee
+        $results = $this->repository->findByNormalizedSubstance(ActiveSubstance::fromString('WARFARINE'));
+
+        // Then — la specialite est trouvee meme si la forme BDPM est WARFARINE SODIQUE
+        self::assertCount(1, $results);
+        self::assertSame('COUMADINE 5 mg', $results[0]->denomination);
+
+        // Et findBySubstance (forme BDPM exacte) ne match pas avec la DCI simplifiee
+        $unnormalized = $this->repository->findBySubstance(ActiveSubstance::fromString('WARFARINE'));
+        self::assertCount(0, $unnormalized);
+    }
+
+    #[Test]
     public function it_filters_out_therapeutic_fractions(): void
     {
         BdpmFixtureWriter::writeCis($this->fixtureDir.'/CIS_bdpm.txt', [

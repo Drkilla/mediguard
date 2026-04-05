@@ -6,7 +6,10 @@
 
 ## Contexte
 
-Le Thésaurus ANSM des interactions médicamenteuses est publié sous forme de **PDF** (pas d'API, pas de format structuré). Il est la source officielle qui alimente la table read-model `drug_interactions` : plus de 3000 couples `(substance_a, substance_b)` avec sévérité, risque clinique et conduite à tenir.
+Le Thésaurus ANSM des interactions médicamenteuses est publié sous forme de **PDF** (pas d'API, pas de format structuré). Il est la source officielle qui alimente :
+
+- `drug_interactions` : 3220 couples `(substance_a, substance_b)` avec sévérité, risque clinique et conduite à tenir.
+- `therapeutic_class_members` : 1924 couples `(class_name, substance)` mappant chaque classe thérapeutique (ANTIVITAMINES K, ARA II, ...) à ses DCI membres.
 
 Trois propriétés rendent le parsing non-trivial :
 
@@ -66,13 +69,37 @@ Mapping : `CI`, `ASDEC`→`AD`, `PE`, `APEC`.
 
 Dans le Thésaurus, `(A, B)` = « patient sous A à qui on ajoute B ». L'ordre est sémantique (le risque clinique peut être directionnel). On le **préserve** à l'insert. La bidirectionnalité est gérée côté lecture par `DrugInteractionRepositoryInterface::findBySubstances()` via un `WHERE (a=:x AND b=:y) OR (a=:y AND b=:x)`.
 
+### 8. Extraction des classes thérapeutiques vs substances individuelles
+
+Le Thésaurus désigne ses protagonistes soit par DCI (`WARFARINE`), soit par classe thérapeutique (`ANTIVITAMINES K`, `ANTAGONISTES DES RÉCEPTEURS DE L'ANGIOTENSINE II`). Les substances membres de chaque classe apparaissent entre parenthèses sous la classe, potentiellement sur plusieurs lignes :
+
+```
+ANTIVITAMINES K
+ (acénocoumarol, fluindione, phenindione, tioclomarol,
+ warfarine)
++ ALLOPURINOL
+```
+
+Le parser bufferise de la première `(` jusqu'à la `)` fermante, split sur virgule top-level (pas de gestion des parenthèses imbriquées — cas rare), et yield un `TherapeuticClassMember` par substance. Cette extraction fonctionne pour **les deux protagonistes** A et B.
+
+Le parser retourne donc désormais un union type : `Generator<DrugInteraction|TherapeuticClassMember>`. Le handler d'import dispatche via `instanceof`.
+
+### 9. Normalisation DCI des substances membres
+
+Le Thésaurus référence certaines substances sous leur forme saline (`CANDESARTAN CILEXETIL`, la prodrogue ester) alors que l'usage clinique et la BDPM manipulent la DCI simple (`CANDESARTAN`). Sans normalisation, `WHERE substance = 'CANDESARTAN'` retournerait 0 résultats.
+
+Le `SubstanceNormalizer` (initialement conçu pour aligner les substances BDPM sur la nomenclature ANSM — sels, hydrates, esters) est appliqué dans le handler d'import **avant save** sur chaque `TherapeuticClassMember.substance`. Résultat : `therapeutic_class_members.substance` est aligné avec `drugs.normalized_substances`, rendant possible le pipeline `CIS → DCI → classes → interactions`.
+
+Le `DrugInteraction.substance_a/substance_b` n'est volontairement **pas** normalisé : ces champs sont exposés tels quels pour traçabilité vers le Thésaurus source.
+
 ## Conséquences
 
 ### Positives
 
-- **3222 interactions importées** sur un Thésaurus contenant ~3000 couples réels (couverture quasi-complète).
+- **3220 interactions + 1924 class members importés** (168 classes thérapeutiques, 910 DCI normalisées) — couverture quasi-complète du Thésaurus.
 - Parser **unit-testable** sans pdftotext : l'interface `PdfTextExtractor` permet la substitution en tests.
 - Séparation **clean** des champs `clinical_risk` et `recommendation`, exploitable directement par le BC `InteractionAnalysis` (Phase 3).
+- **Pipeline E2E opérationnel** : `CIS → drugs.normalized_substances → therapeutic_class_members → drug_interactions`.
 
 ### Négatives (assumées)
 
@@ -92,4 +119,5 @@ Dans le Thésaurus, `(A, B)` = « patient sous A à qui on ajoute B ». L'ordre 
 - Source : <https://ansm.sante.fr/uploads/2023/08/18/20230818-thesaurus-referentiel-des-interaction-medicamenteuses-aout-2023.pdf>
 - `src/DrugCatalog/Infrastructure/Import/ThesaurusANSMParser.php`
 - `src/DrugCatalog/Infrastructure/Import/PdfTextExtractor.php` (port) + `PdfToTextConverter.php` (adapter poppler-utils)
-- `tests/Unit/DrugCatalog/Infrastructure/Import/ThesaurusANSMParserTest.php` (12 tests, fixtures représentatives)
+- `src/DrugCatalog/Domain/Service/SubstanceNormalizer.php` (normalisation DCI partagée BDPM + Thésaurus)
+- `tests/Unit/DrugCatalog/Infrastructure/Import/ThesaurusANSMParserTest.php` (14 tests, fixtures représentatives)

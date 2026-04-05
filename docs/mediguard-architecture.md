@@ -292,6 +292,10 @@ DrugInteraction (Read Model, from Thésaurus ANSM)
 ├── Mechanism: string (CYP si applicable)
 └── Recommendation: string
 
+TherapeuticClassMember (Read Model, from Thésaurus ANSM)
+├── ClassName (ex. ANTIVITAMINES K, ANTAGONISTES DES RÉCEPTEURS DE L'ANGIOTENSINE II)
+└── Substance (DCI normalisée via SubstanceNormalizer, ex. WARFARINE, CANDESARTAN)
+
 ATCClassification (Read Model)
 ├── ATCCode
 ├── Level (1-5)
@@ -301,8 +305,11 @@ ATCClassification (Read Model)
 
 **Import Pipeline :**
 1. Command `ImportBDPMDrugs` : fetch API data.gouv.fr → parse → upsert Drug read models
-2. Command `ImportANSMThesaurus` : parse PDF → extract interactions → upsert DrugInteraction
+2. Command `ImportANSMThesaurus` : parse PDF → extract DrugInteraction + TherapeuticClassMember → upsert
 3. Schedulé quotidiennement via Symfony Scheduler
+
+**Lookup pipeline (exploitation par InteractionAnalysis Phase 3) :**
+`CIS → drugs.normalized_substances → therapeutic_class_members → drug_interactions`
 
 ---
 

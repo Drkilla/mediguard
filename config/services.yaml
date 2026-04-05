@@ -19,6 +19,18 @@ services:
     App\:
         resource: '../src/'
 
+    # CQRS — auto-tagging des handlers via leurs marker interfaces
+    _instanceof:
+        App\SharedKernel\Application\Command\CommandHandler:
+            tags:
+                - { name: messenger.message_handler, bus: command.bus }
+        App\SharedKernel\Application\Query\QueryHandler:
+            tags:
+                - { name: messenger.message_handler, bus: query.bus }
+        App\SharedKernel\Application\Event\EventHandler:
+            tags:
+                - { name: messenger.message_handler, bus: event.bus }
+
     # Event Sourcing — registry manuel des Domain Events
     App\SharedKernel\Infrastructure\EventSourcing\DomainEventSerializer:
         arguments:
@@ -38,6 +50,22 @@ services:
 
 when@test:
     services:
+        _defaults:
+            autowire: true
+            autoconfigure: true
+            public: true
+
+        _instanceof:
+            App\SharedKernel\Application\Command\CommandHandler:
+                tags:
+                    - { name: messenger.message_handler, bus: command.bus }
+            App\SharedKernel\Application\Query\QueryHandler:
+                tags:
+                    - { name: messenger.message_handler, bus: query.bus }
+            App\SharedKernel\Application\Event\EventHandler:
+                tags:
+                    - { name: messenger.message_handler, bus: event.bus }
+
         # Expose les ports pour les tests d'integration via self::getContainer()->get(...)
         App\SharedKernel\EventSourcing\EventStore:
             alias: App\SharedKernel\Infrastructure\EventSourcing\PostgresEventStore
@@ -46,3 +74,10 @@ when@test:
         App\TherapeuticRecord\Domain\Port\PatientTherapeuticRecordRepository:
             alias: App\TherapeuticRecord\Infrastructure\Persistence\EventSourcedPatientTherapeuticRecordRepository
             public: true
+
+        # Fixtures de test pour valider la configuration des bus CQRS
+        App\Tests\Fixtures\:
+            resource: '../tests/Fixtures/'
+            exclude:
+                - '../tests/Fixtures/Messenger/PingCommand.php'
+                - '../tests/Fixtures/Messenger/EchoQuery.php'

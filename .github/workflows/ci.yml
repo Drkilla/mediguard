@@ -64,6 +64,9 @@ jobs:
       - name: Generate JWT keypair
         run: php bin/console lexik:jwt:generate-keypair --skip-if-exists --no-interaction
 
+      - name: Create test database
+        run: php bin/console doctrine:database:create --if-not-exists --no-interaction
+
       - name: Run database migrations
         run: php bin/console doctrine:migrations:migrate --no-interaction
 

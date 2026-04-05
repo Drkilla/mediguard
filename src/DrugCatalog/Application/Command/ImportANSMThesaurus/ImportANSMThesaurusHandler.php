@@ -4,7 +4,11 @@ declare(strict_types=1);
 
 namespace App\DrugCatalog\Application\Command\ImportANSMThesaurus;
 
+use App\DrugCatalog\Domain\Model\DrugInteraction;
+use App\DrugCatalog\Domain\Model\TherapeuticClassMember;
 use App\DrugCatalog\Domain\Port\DrugInteractionRepositoryInterface;
+use App\DrugCatalog\Domain\Port\TherapeuticClassRepositoryInterface;
+use App\DrugCatalog\Domain\Service\SubstanceNormalizer;
 use App\DrugCatalog\Infrastructure\Http\ThesaurusDownloader;
 use App\DrugCatalog\Infrastructure\Import\PdfTextExtractor;
 use App\DrugCatalog\Infrastructure\Import\ThesaurusANSMParser;
@@ -31,7 +35,9 @@ final class ImportANSMThesaurusHandler implements CommandHandler
         private readonly ThesaurusDownloader $downloader,
         private readonly PdfTextExtractor $extractor,
         private readonly ThesaurusANSMParser $parser,
-        private readonly DrugInteractionRepositoryInterface $repository,
+        private readonly DrugInteractionRepositoryInterface $interactionRepository,
+        private readonly TherapeuticClassRepositoryInterface $classRepository,
+        private readonly SubstanceNormalizer $normalizer,
         private readonly Connection $connection,
         ?LoggerInterface $logger = null,
     ) {
@@ -45,17 +51,31 @@ final class ImportANSMThesaurusHandler implements CommandHandler
 
         $text = $this->extractor->convert($pdfPath);
 
-        $imported = 0;
+        $interactionsImported = 0;
+        $membersImported = 0;
+        $operations = 0;
         $this->connection->beginTransaction();
         try {
-            foreach ($this->parser->parse($text) as $interaction) {
-                $this->repository->save($interaction);
-                ++$imported;
+            foreach ($this->parser->parse($text) as $item) {
+                if ($item instanceof DrugInteraction) {
+                    $this->interactionRepository->save($item);
+                    ++$interactionsImported;
+                } elseif ($item instanceof TherapeuticClassMember) {
+                    // Normalise la forme saline ANSM vers DCI (ex. CANDESARTAN CILEXETIL
+                    // -> CANDESARTAN) pour aligner avec drugs.normalized_substances.
+                    $normalized = mb_strtoupper($this->normalizer->normalize($item->substance, null), 'UTF-8');
+                    $this->classRepository->save(new TherapeuticClassMember($item->className, $normalized));
+                    ++$membersImported;
+                }
+                ++$operations;
 
-                if (0 === $imported % self::BATCH_SIZE) {
+                if (0 === $operations % self::BATCH_SIZE) {
                     $this->connection->commit();
                     $this->connection->beginTransaction();
-                    $this->logger->info('ANSM Thesaurus import progress', ['imported' => $imported]);
+                    $this->logger->info('ANSM Thesaurus import progress', [
+                        'interactions' => $interactionsImported,
+                        'class_members' => $membersImported,
+                    ]);
                 }
             }
             $this->connection->commit();
@@ -66,6 +86,9 @@ final class ImportANSMThesaurusHandler implements CommandHandler
             throw $e;
         }
 
-        $this->logger->info('ANSM Thesaurus import completed', ['total' => $imported]);
+        $this->logger->info('ANSM Thesaurus import completed', [
+            'interactions' => $interactionsImported,
+            'class_members' => $membersImported,
+        ]);
     }
 }

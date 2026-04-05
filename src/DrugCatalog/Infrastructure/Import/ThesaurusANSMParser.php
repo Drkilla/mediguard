@@ -6,6 +6,7 @@ namespace App\DrugCatalog\Infrastructure\Import;
 
 use App\DrugCatalog\Domain\Model\DrugInteraction;
 use App\DrugCatalog\Domain\Model\Severity;
+use App\DrugCatalog\Domain\Model\TherapeuticClassMember;
 
 /**
  * Parser du Thesaurus ANSM des interactions medicamenteuses.
@@ -31,7 +32,8 @@ use App\DrugCatalog\Domain\Model\Severity;
  *
  * Edge cases :
  * - severite multi-niveaux (ex. "CI - ASDEC - APEC") : on retient la plus severe
- * - listes parenthetiques "(subst1, subst2)" sous un protagoniste : ignorees
+ * - listes parenthetiques "(subst1, subst2)" sous un protagoniste (A ou B) :
+ *   extraites en TherapeuticClassMember (classe = protagoniste, substance = item)
  * - lignes "Voir aussi : ..." : ignorees (mode skip jusqu'au prochain "+")
  * - header "THESAURUS..." et numeros de page isoles : ignores
  */
@@ -70,7 +72,7 @@ final readonly class ThesaurusANSMParser
     ];
 
     /**
-     * @return \Generator<int, DrugInteraction>
+     * @return \Generator<int, DrugInteraction|TherapeuticClassMember>
      */
     public function parse(string $text): \Generator
     {
@@ -88,6 +90,12 @@ final readonly class ThesaurusANSMParser
         $severity = null;
         $inCrossRef = false;
         $inBlock = false; // true quand on est entre "+ B" et la prochaine interaction
+        // Classe therapeutique courante (A ou B) pour laquelle une liste parenthetique
+        // de substances peut etre consommee. Remise a null quand on entre dans le
+        // contenu colonnaire du bloc d'interaction.
+        $pendingClassName = null;
+        $parenBuffer = '';
+        $inParen = false;
 
         $count = \count($lines);
         for ($i = 0; $i < $count; ++$i) {
@@ -134,6 +142,9 @@ final readonly class ThesaurusANSMParser
                 $recoParts = [];
                 $severity = null;
                 $inBlock = true;
+                $pendingClassName = $currentB;
+                $parenBuffer = '';
+                $inParen = false;
                 continue;
             }
 
@@ -148,11 +159,33 @@ final readonly class ThesaurusANSMParser
                 $recoParts = [];
                 $severity = null;
                 $inBlock = false;
+                $pendingClassName = $currentA;
+                $parenBuffer = '';
+                $inParen = false;
                 continue;
             }
 
-            // Listes parenthetiques sous un protagoniste A : skip
-            if (!$inBlock && str_starts_with($trimmed, '(')) {
+            // Extraction des listes parenthetiques de substances (multi-lignes).
+            // Se declenche uniquement si une classe therapeutique (A ou B) vient
+            // d'etre declaree et qu'aucun contenu colonnaire n'a encore ete lu.
+            if ($inParen) {
+                $parenBuffer .= ' '.$trimmed;
+                if (str_contains($trimmed, ')')) {
+                    if (null !== $pendingClassName) {
+                        yield from self::extractMembers($pendingClassName, $parenBuffer);
+                    }
+                    $parenBuffer = '';
+                    $inParen = false;
+                }
+                continue;
+            }
+            if (null !== $pendingClassName && str_starts_with($trimmed, '(')) {
+                if (str_contains($trimmed, ')')) {
+                    yield from self::extractMembers($pendingClassName, $trimmed);
+                } else {
+                    $parenBuffer = $trimmed;
+                    $inParen = true;
+                }
                 continue;
             }
 
@@ -160,6 +193,9 @@ final readonly class ThesaurusANSMParser
             if (!$inBlock) {
                 continue;
             }
+
+            // Premiere ligne de contenu colonnaire : plus de parenthetique attendu
+            $pendingClassName = null;
 
             // Analyse colonnaire de la ligne
             $this->processBlockLine($raw, $riskParts, $recoParts, $severity);
@@ -347,6 +383,32 @@ final readonly class ThesaurusANSMParser
         $part = preg_replace('/\s+/u', ' ', $part) ?? $part;
 
         return mb_strtolower(trim($part), 'UTF-8');
+    }
+
+    /**
+     * Extrait les substances d'une liste parenthetique "(sub1, sub2, ...)".
+     * Les parentheses exterieures sont stripees, puis split sur virgule top-level
+     * (pas de gestion des parentheses imbriquees — cas rare dans le Thesaurus).
+     *
+     * @return \Generator<int, TherapeuticClassMember>
+     */
+    private static function extractMembers(string $className, string $parenContent): \Generator
+    {
+        $inner = trim($parenContent);
+        if (str_starts_with($inner, '(')) {
+            $inner = substr($inner, 1);
+        }
+        if (str_ends_with($inner, ')')) {
+            $inner = substr($inner, 0, -1);
+        }
+
+        foreach (explode(',', $inner) as $part) {
+            $normalized = mb_strtoupper(trim($part), 'UTF-8');
+            if ('' === $normalized) {
+                continue;
+            }
+            yield new TherapeuticClassMember($className, $normalized);
+        }
     }
 
     /**

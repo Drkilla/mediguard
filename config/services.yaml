@@ -58,6 +58,8 @@ services:
         alias: App\DrugCatalog\Infrastructure\Persistence\DoctrineDrugRepository
     App\DrugCatalog\Domain\Port\DrugInteractionRepositoryInterface:
         alias: App\DrugCatalog\Infrastructure\Persistence\DoctrineDrugInteractionRepository
+    App\DrugCatalog\Domain\Port\TherapeuticClassRepositoryInterface:
+        alias: App\DrugCatalog\Infrastructure\Persistence\DoctrineTherapeuticClassRepository
 
     # Drug Catalog — BDPM HTTP downloader
     App\DrugCatalog\Infrastructure\Http\BdpmHttpDownloader:
@@ -107,6 +109,10 @@ when@test:
 
         App\DrugCatalog\Domain\Port\DrugInteractionRepositoryInterface:
             alias: App\DrugCatalog\Infrastructure\Persistence\DoctrineDrugInteractionRepository
+            public: true
+
+        App\DrugCatalog\Domain\Port\TherapeuticClassRepositoryInterface:
+            alias: App\DrugCatalog\Infrastructure\Persistence\DoctrineTherapeuticClassRepository
             public: true
 
         App\DrugCatalog\Infrastructure\Import\PdfTextExtractor:

@@ -6,6 +6,7 @@ namespace App\Tests\Unit\DrugCatalog\Infrastructure\Import;
 
 use App\DrugCatalog\Domain\Model\DrugInteraction;
 use App\DrugCatalog\Domain\Model\Severity;
+use App\DrugCatalog\Domain\Model\TherapeuticClassMember;
 use App\DrugCatalog\Infrastructure\Import\ThesaurusANSMParser;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
@@ -136,7 +137,7 @@ TXT;
     }
 
     #[Test]
-    public function it_skips_parenthetical_substance_lists_under_protagonist(): void
+    public function it_extracts_therapeutic_class_members_under_protagonist_a(): void
     {
         $text = <<<'TXT'
 ANTICOAGULANTS ORAUX
@@ -146,12 +147,93 @@ ANTICOAGULANTS ORAUX
                                                                             Surveiller l'INR.
 TXT;
 
-        $interactions = iterator_to_array($this->parser->parse($text), false);
+        $items = iterator_to_array($this->parser->parse($text), false);
+
+        $interactions = array_values(array_filter($items, static fn ($i): bool => $i instanceof DrugInteraction));
+        $members = array_values(array_filter($items, static fn ($i): bool => $i instanceof TherapeuticClassMember));
 
         self::assertCount(1, $interactions);
         self::assertSame('ANTICOAGULANTS ORAUX', $interactions[0]->substanceA);
+        // les substances parenthetiques ne doivent pas polluer le risque/reco
         self::assertStringNotContainsString('acenocoumarol', $interactions[0]->clinicalRisk);
         self::assertStringNotContainsString('acenocoumarol', $interactions[0]->recommendation);
+
+        self::assertCount(5, $members);
+        $substances = array_map(static fn (TherapeuticClassMember $m): string => $m->substance, $members);
+        self::assertSame(
+            ['ACENOCOUMAROL', 'APIXABAN', 'DABIGATRAN', 'FLUINDIONE', 'WARFARINE'],
+            $substances,
+        );
+        foreach ($members as $m) {
+            self::assertSame('ANTICOAGULANTS ORAUX', $m->className);
+        }
+    }
+
+    #[Test]
+    public function it_extracts_members_under_both_protagonists_a_and_b(): void
+    {
+        $text = <<<'TXT'
+ANTIVITAMINES K
+ (acenocoumarol, fluindione, warfarine)
++ ANTAGONISTES DES RECEPTEURS DE L'ANGIOTENSINE II
+  (candesartan, irbesartan, losartan)
+                    Augmentation possible de l'effet anticoagulant.         Precaution d'emploi
+                                                                            Controle plus frequent de l'INR.
+TXT;
+
+        $items = iterator_to_array($this->parser->parse($text), false);
+
+        $interactions = array_values(array_filter($items, static fn ($i): bool => $i instanceof DrugInteraction));
+        $members = array_values(array_filter($items, static fn ($i): bool => $i instanceof TherapeuticClassMember));
+
+        self::assertCount(1, $interactions);
+        self::assertSame('ANTIVITAMINES K', $interactions[0]->substanceA);
+        self::assertSame("ANTAGONISTES DES RECEPTEURS DE L'ANGIOTENSINE II", $interactions[0]->substanceB);
+        self::assertSame(Severity::PE, $interactions[0]->severity);
+
+        self::assertCount(6, $members);
+
+        $avkMembers = array_values(array_filter(
+            $members,
+            static fn (TherapeuticClassMember $m): bool => 'ANTIVITAMINES K' === $m->className,
+        ));
+        self::assertCount(3, $avkMembers);
+        self::assertSame(
+            ['ACENOCOUMAROL', 'FLUINDIONE', 'WARFARINE'],
+            array_map(static fn (TherapeuticClassMember $m): string => $m->substance, $avkMembers),
+        );
+
+        $ara2Members = array_values(array_filter(
+            $members,
+            static fn (TherapeuticClassMember $m): bool => "ANTAGONISTES DES RECEPTEURS DE L'ANGIOTENSINE II" === $m->className,
+        ));
+        self::assertCount(3, $ara2Members);
+        self::assertSame(
+            ['CANDESARTAN', 'IRBESARTAN', 'LOSARTAN'],
+            array_map(static fn (TherapeuticClassMember $m): string => $m->substance, $ara2Members),
+        );
+    }
+
+    #[Test]
+    public function it_handles_multi_line_parenthetical_substance_lists(): void
+    {
+        $text = <<<'TXT'
+ANTIVITAMINES K
+ (acenocoumarol, fluindione, phenindione, tioclomarol,
+ warfarine)
++ ALLOPURINOL
+                    Augmentation du risque hemorragique.                    Precaution d'emploi
+                                                                            Controle plus frequent de l'INR.
+TXT;
+
+        $items = iterator_to_array($this->parser->parse($text), false);
+
+        $members = array_values(array_filter($items, static fn ($i): bool => $i instanceof TherapeuticClassMember));
+        self::assertCount(5, $members);
+        self::assertSame(
+            ['ACENOCOUMAROL', 'FLUINDIONE', 'PHENINDIONE', 'TIOCLOMAROL', 'WARFARINE'],
+            array_map(static fn (TherapeuticClassMember $m): string => $m->substance, $members),
+        );
     }
 
     #[Test]

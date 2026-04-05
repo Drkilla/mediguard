@@ -11,13 +11,12 @@
 - [x] AddTreatmentCommand + Handler (premier flux E2E)
 - [x] GitHub Actions CI
 
-## Phase 1 : Drug Catalog (en cours)
+## Phase 1 : Drug Catalog ✅
 - [x] Read models Drug + DrugInteraction + migration
 - [x] Import BDPM (15 033 médicaments importés)
 - [x] Normalisation des substances actives (BDPM saline → DCI ANSM)
-- [x] Import Thésaurus ANSM (interactions) — parser colonnaire pdftotext -layout, 3222 interactions importées
-- [ ] Ports de lookup (par substance, interactions)
-- [ ] Tests cas cliniques réels
+- [x] Import Thésaurus ANSM (interactions) — parser colonnaire pdftotext -layout, 3220 interactions importées
+- [x] Mapping classes thérapeutiques ↔ substances (1924 membres, 168 classes, 910 substances DCI normalisées)
 
 ## Décisions d'architecture (ADR)
 - ADR 0001 : Dispatch events dans le repository (Option A), Outbox prévu Phase 4
@@ -28,6 +27,6 @@
 - Normalisation DCI : stratégie hybride FT ANSM (priorité) + regex fallback sur sels/hydrates
 
 ## Stats
-- Tests : 127 tests, 322 assertions
+- Tests : 134 tests, 347 assertions
 - PHP 8.5.4 / Symfony 7.4 LTS
 - PHPStan level 8

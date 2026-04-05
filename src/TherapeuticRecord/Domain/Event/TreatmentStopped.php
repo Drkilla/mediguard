@@ -63,4 +63,30 @@ final readonly class TreatmentStopped implements DomainEvent
     {
         return $this->occurredOn;
     }
+
+    public function toPayload(): array
+    {
+        return [
+            'patient_id' => $this->patientId->toString(),
+            'treatment_id' => $this->treatmentId->toString(),
+            'stop_reason' => $this->stopReason->reason(),
+            'stopped_by' => $this->stoppedBy->toString(),
+        ];
+    }
+
+    public static function fromPayload(array $payload, \DateTimeImmutable $occurredOn): self
+    {
+        \assert(\is_string($payload['patient_id']));
+        \assert(\is_string($payload['treatment_id']));
+        \assert(\is_string($payload['stop_reason']));
+        \assert(\is_string($payload['stopped_by']));
+
+        return new self(
+            PatientId::fromString($payload['patient_id']),
+            TreatmentId::fromString($payload['treatment_id']),
+            StopReason::fromString($payload['stop_reason']),
+            UserId::fromString($payload['stopped_by']),
+            $occurredOn,
+        );
+    }
 }

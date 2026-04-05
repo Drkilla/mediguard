@@ -18,6 +18,8 @@ namespace App\SharedKernel\EventSourcing;
  * Convention apply :
  *   Pour un event de classe App\TherapeuticRecord\Domain\Event\TreatmentAdded,
  *   la methode appelee sera applyTreatmentAdded(TreatmentAdded $event).
+ *
+ * @phpstan-consistent-constructor
  */
 abstract class AggregateRoot
 {

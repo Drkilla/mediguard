@@ -34,4 +34,16 @@ final class FakeEvent implements DomainEvent
     {
         return $this->payload;
     }
+
+    public function toPayload(): array
+    {
+        return ['payload' => $this->payload];
+    }
+
+    public static function fromPayload(array $payload, \DateTimeImmutable $occurredOn): self
+    {
+        \assert(\is_string($payload['payload']));
+
+        return new self($payload['payload']);
+    }
 }

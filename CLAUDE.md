@@ -43,3 +43,6 @@ Avant TOUTE implementation, produire un plan ecrit. Jamais de code sans plan val
 
 ## Documentation
 Lire docs/mediguard-architecture.md pour le Context Map, le tactical design et les specs Event Sourcing.
+
+## PHPStan
+Jamais de mixed pour satisfaire PHPStan. Corriger le call site, pas la signature.

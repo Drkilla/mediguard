@@ -77,4 +77,49 @@ final readonly class TreatmentModified implements DomainEvent
     {
         return $this->occurredOn;
     }
+
+    public function toPayload(): array
+    {
+        return [
+            'patient_id' => $this->patientId->toString(),
+            'treatment_id' => $this->treatmentId->toString(),
+            'old_posology' => [
+                'dose' => $this->oldPosology->dose(),
+                'frequency' => $this->oldPosology->frequency(),
+                'route' => $this->oldPosology->route(),
+            ],
+            'new_posology' => [
+                'dose' => $this->newPosology->dose(),
+                'frequency' => $this->newPosology->frequency(),
+                'route' => $this->newPosology->route(),
+            ],
+            'reason' => $this->reason->reason(),
+            'modified_by' => $this->modifiedBy->toString(),
+        ];
+    }
+
+    public static function fromPayload(array $payload, \DateTimeImmutable $occurredOn): self
+    {
+        \assert(\is_string($payload['patient_id']));
+        \assert(\is_string($payload['treatment_id']));
+        \assert(\is_array($payload['old_posology']));
+        \assert(\is_array($payload['new_posology']));
+        \assert(\is_string($payload['reason']));
+        \assert(\is_string($payload['modified_by']));
+
+        $old = $payload['old_posology'];
+        $new = $payload['new_posology'];
+        \assert(\is_string($old['dose']) && \is_string($old['frequency']) && \is_string($old['route']));
+        \assert(\is_string($new['dose']) && \is_string($new['frequency']) && \is_string($new['route']));
+
+        return new self(
+            PatientId::fromString($payload['patient_id']),
+            TreatmentId::fromString($payload['treatment_id']),
+            Posology::create($old['dose'], $old['frequency'], $old['route']),
+            Posology::create($new['dose'], $new['frequency'], $new['route']),
+            ModificationReason::fromString($payload['reason']),
+            UserId::fromString($payload['modified_by']),
+            $occurredOn,
+        );
+    }
 }

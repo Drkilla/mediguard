@@ -35,4 +35,21 @@ final readonly class TherapeuticRecordCreated implements DomainEvent
     {
         return $this->occurredOn;
     }
+
+    public function toPayload(): array
+    {
+        return [
+            'patient_id' => $this->patientId->toString(),
+        ];
+    }
+
+    public static function fromPayload(array $payload, \DateTimeImmutable $occurredOn): self
+    {
+        \assert(\is_string($payload['patient_id']));
+
+        return new self(
+            PatientId::fromString($payload['patient_id']),
+            $occurredOn,
+        );
+    }
 }

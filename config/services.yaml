@@ -19,5 +19,30 @@ services:
     App\:
         resource: '../src/'
 
-    # add more service definitions when explicit configuration is needed
-    # please note that last definitions always *replace* previous ones
+    # Event Sourcing — registry manuel des Domain Events
+    App\SharedKernel\Infrastructure\EventSourcing\DomainEventSerializer:
+        arguments:
+            $registry:
+                therapeutic_record_created: App\TherapeuticRecord\Domain\Event\TherapeuticRecordCreated
+                treatment_added: App\TherapeuticRecord\Domain\Event\TreatmentAdded
+                treatment_stopped: App\TherapeuticRecord\Domain\Event\TreatmentStopped
+                treatment_modified: App\TherapeuticRecord\Domain\Event\TreatmentModified
+
+    # Bind l'interface EventStore a l'implementation PostgreSQL
+    App\SharedKernel\EventSourcing\EventStore:
+        alias: App\SharedKernel\Infrastructure\EventSourcing\PostgresEventStore
+
+    # Repositories Event Sourced
+    App\TherapeuticRecord\Domain\Port\PatientTherapeuticRecordRepository:
+        alias: App\TherapeuticRecord\Infrastructure\Persistence\EventSourcedPatientTherapeuticRecordRepository
+
+when@test:
+    services:
+        # Expose les ports pour les tests d'integration via self::getContainer()->get(...)
+        App\SharedKernel\EventSourcing\EventStore:
+            alias: App\SharedKernel\Infrastructure\EventSourcing\PostgresEventStore
+            public: true
+
+        App\TherapeuticRecord\Domain\Port\PatientTherapeuticRecordRepository:
+            alias: App\TherapeuticRecord\Infrastructure\Persistence\EventSourcedPatientTherapeuticRecordRepository
+            public: true

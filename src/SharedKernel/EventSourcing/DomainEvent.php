@@ -23,4 +23,21 @@ interface DomainEvent
      * Utilise pour la serialisation dans l'Event Store.
      */
     public function eventName(): string;
+
+    /**
+     * Serialise les donnees metier de l'evenement en tableau associatif.
+     *
+     * La cle 'occurred_on' est stockee separement par l'Event Store
+     * et ne doit PAS etre incluse ici.
+     *
+     * @return array<string, mixed>
+     */
+    public function toPayload(): array;
+
+    /**
+     * Reconstruit un evenement depuis son payload serialise.
+     *
+     * @param array<string, mixed> $payload
+     */
+    public static function fromPayload(array $payload, \DateTimeImmutable $occurredOn): self;
 }

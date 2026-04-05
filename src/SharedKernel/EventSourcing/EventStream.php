@@ -19,22 +19,9 @@ final class EventStream implements \IteratorAggregate, \Countable
 
     /**
      * @param array<int, DomainEvent> $events Liste ordonnee d'evenements de domaine
-     *
-     * @throws \InvalidArgumentException si un element n'est pas un DomainEvent
      */
     public function __construct(array $events)
     {
-        foreach ($events as $index => $event) {
-            if (!$event instanceof DomainEvent) {
-                throw new \InvalidArgumentException(sprintf(
-                    'EventStream element at index %d must be an instance of %s, got %s.',
-                    $index,
-                    DomainEvent::class,
-                    get_debug_type($event),
-                ));
-            }
-        }
-
         $this->events = array_values($events);
     }
 

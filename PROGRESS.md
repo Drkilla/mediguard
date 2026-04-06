@@ -36,6 +36,14 @@
   - Port : InteractionReportRepositoryInterface (save + ofPatientId)
   - Infrastructure : EventSourcedInteractionReportRepository (append → flush → dispatch)
   - Tests : 9 unit + 6 integration (15 tests, 50 assertions)
+- [x] Cycle 3 : Wiring EventSubscriber (TreatmentAdded → InteractionAnalysis)
+  - Command : AnalyzePatientInteractionsCommand (DTO string $patientId)
+  - Handler : AnalyzePatientInteractionsHandler — charge bilan, enrichit DCI via DrugCatalog, analyzeAll, create/update rapport
+  - EventSubscriber : OnTreatmentChangedTriggerAnalysis — écoute TreatmentAdded/Modified/Stopped sur event.bus, dispatch commande sur command.bus
+  - Subscriber multi-méthodes via #[AsMessageHandler(handles:, method:)] sur la classe (pas implements EventHandler, incompatible avec MessengerPass sans __invoke)
+  - command.bus est le default bus Symfony → pas de #[Target] nécessaire pour l'injection
+  - Logger warning quand un médicament n'est pas trouvé dans le Drug Catalog (skip silencieux évité)
+  - Tests : 4 unit handler (InMemory repos + StubEngine + SpyLogger) + 4 unit subscriber (SpyCommandBus)
 
 ## Décisions d'architecture (ADR)
 - ADR 0001 : Dispatch events dans le repository (Option A), Outbox prévu Phase 4
@@ -46,6 +54,6 @@
 - Normalisation DCI : stratégie hybride FT ANSM (priorité) + regex fallback sur sels/hydrates
 
 ## Stats
-- Tests : 163 tests, 445 assertions
+- Tests : 171 tests, 472 assertions
 - PHP 8.5.4 / Symfony 7.4 LTS
 - PHPStan level 8

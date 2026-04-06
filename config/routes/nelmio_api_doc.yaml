@@ -1,0 +1,17 @@
+nelmio_api_doc_swagger_ui:
+    path: /api/doc
+    methods: GET
+    defaults:
+        _controller: nelmio_api_doc.controller.swagger_ui
+
+nelmio_api_doc_swagger_json:
+    path: /api/doc.json
+    methods: GET
+    defaults:
+        _controller: nelmio_api_doc.controller.swagger_json
+
+nelmio_api_doc_swagger_yaml:
+    path: /api/doc.yaml
+    methods: GET
+    defaults:
+        _controller: nelmio_api_doc.controller.swagger_yaml

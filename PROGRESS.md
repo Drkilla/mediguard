@@ -71,6 +71,24 @@
   - InMemoryAlertRepository extrait en fichier partagé pour les tests
   - Tests : 11 unit (acknowledge 3, override 4, resolve 4 — happy path + erreurs + unknown alert)
 
+## Phase 5 : API REST 🔧
+- [x] Cycle 1 : Setup + Controllers + Query Handlers
+  - Nelmio ApiDoc Bundle (Swagger UI sur /api/doc)
+  - Commandes manquantes : StopTreatmentCommand/Handler, ModifyPosologyCommand/Handler
+  - Query DTOs + Handlers : GetActiveTreatments, GetPatientInteractions, GetPatientAlerts
+  - GetPatientAlertsHandler : scan EventStore MVP (TODO: projection dénormalisée patient_alerts)
+  - Read DTOs : TreatmentReadModel, InteractionReadModel, AlertReadModel, DrugSearchResult
+  - 10 controllers REST dans src/UI/Http/Controller/ avec attributs OA\ Swagger
+  - POST /api/patients/{patientId}/treatments (AddTreatment, 201)
+  - POST /api/patients/{patientId}/treatments/{treatmentId}/stop (StopTreatment, 200)
+  - POST /api/patients/{patientId}/treatments/{treatmentId}/modify-posology (ModifyPosology, 200)
+  - GET /api/patients/{patientId}/treatments (traitements actifs)
+  - GET /api/patients/{patientId}/interactions (dernier rapport)
+  - GET /api/patients/{patientId}/alerts (alertes PENDING/ACKNOWLEDGED)
+  - POST /api/alerts/{alertId}/acknowledge|override|resolve
+  - GET /api/drugs/search?q= (autocomplétion Drug Catalog)
+  - Tests fonctionnels : 19 tests WebTestCase (status codes, JSON structure, bus intégration)
+
 ## Décisions d'architecture (ADR)
 - ADR 0001 : Dispatch events dans le repository (Option A), Outbox prévu Phase 4
 - EventStream typé array<int, DomainEvent>, jamais mixed
@@ -80,6 +98,6 @@
 - Normalisation DCI : stratégie hybride FT ANSM (priorité) + regex fallback sur sels/hydrates
 
 ## Stats
-- Tests : 210 tests, 569 assertions
+- Tests : 231 tests, 612 assertions
 - PHP 8.5.4 / Symfony 7.4 LTS
 - PHPStan level 8

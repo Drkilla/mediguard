@@ -1,0 +1,12 @@
+nelmio_api_doc:
+    documentation:
+        info:
+            title: MediGuard API
+            description: Plateforme de suivi therapeutique — API REST
+            version: 1.0.0
+        servers:
+            - url: /
+              description: Local
+    areas:
+        path_patterns:
+            - ^/api

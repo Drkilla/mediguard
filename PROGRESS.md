@@ -55,6 +55,11 @@
   - Exceptions : InvalidAlertTransitionException, AlertAlreadyResolvedException, InsufficientJustificationException
   - Port : AlertRepositoryInterface (save + ofId)
   - Tests : 15 unit (42 assertions) — toutes transitions valides/invalides + reconstitution ES
+- [x] Cycle 2 : EventSourcedAlertRepository + wiring
+  - Infrastructure : EventSourcedAlertRepository (append → flush → dispatch sur event.bus)
+  - Wiring : services.yaml alias AlertRepositoryInterface, DomainEventSerializer slugs (alert_raised/acknowledged/overridden/resolved)
+  - Messenger routing wildcard DomainEvent → async couvre les events Alert sans config supplémentaire
+  - Tests : 6 integration (round-trip save/reload, cycle complet PENDING→RESOLVED, dispatch async)
 
 ## Décisions d'architecture (ADR)
 - ADR 0001 : Dispatch events dans le repository (Option A), Outbox prévu Phase 4
@@ -65,6 +70,6 @@
 - Normalisation DCI : stratégie hybride FT ANSM (priorité) + regex fallback sur sels/hydrates
 
 ## Stats
-- Tests : 186 tests, 514 assertions
+- Tests : 192 tests, 536 assertions
 - PHP 8.5.4 / Symfony 7.4 LTS
 - PHPStan level 8

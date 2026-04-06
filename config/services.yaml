@@ -48,6 +48,10 @@ services:
                 critical_interaction_detected: App\InteractionAnalysis\Domain\Event\CriticalInteractionDetected
                 interaction_analysis_updated: App\InteractionAnalysis\Domain\Event\InteractionAnalysisUpdated
                 new_critical_interaction_found: App\InteractionAnalysis\Domain\Event\NewCriticalInteractionFound
+                alert_raised: App\AlertDecision\Domain\Event\AlertRaised
+                alert_acknowledged: App\AlertDecision\Domain\Event\AlertAcknowledged
+                alert_overridden: App\AlertDecision\Domain\Event\AlertOverridden
+                alert_resolved: App\AlertDecision\Domain\Event\AlertResolved
 
     # Bind l'interface EventStore a l'implementation PostgreSQL
     App\SharedKernel\EventSourcing\EventStore:
@@ -81,6 +85,10 @@ services:
     # Interaction Analysis — Event Sourced repository
     App\InteractionAnalysis\Domain\Port\InteractionReportRepositoryInterface:
         alias: App\InteractionAnalysis\Infrastructure\Persistence\EventSourcedInteractionReportRepository
+
+    # Alert Decision — Event Sourced repository
+    App\AlertDecision\Domain\Port\AlertRepositoryInterface:
+        alias: App\AlertDecision\Infrastructure\Persistence\EventSourcedAlertRepository
 
     # Drug Catalog — Thesaurus ANSM downloader + extractor
     App\DrugCatalog\Infrastructure\Http\ThesaurusDownloader:
@@ -141,6 +149,10 @@ when@test:
             public: true
         App\InteractionAnalysis\Domain\Port\InteractionReportRepositoryInterface:
             alias: App\InteractionAnalysis\Infrastructure\Persistence\EventSourcedInteractionReportRepository
+            public: true
+
+        App\AlertDecision\Domain\Port\AlertRepositoryInterface:
+            alias: App\AlertDecision\Infrastructure\Persistence\EventSourcedAlertRepository
             public: true
 
         # Fixtures de test pour valider la configuration des bus CQRS

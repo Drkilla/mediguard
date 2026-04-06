@@ -44,6 +44,10 @@ services:
                 treatment_added: App\TherapeuticRecord\Domain\Event\TreatmentAdded
                 treatment_stopped: App\TherapeuticRecord\Domain\Event\TreatmentStopped
                 treatment_modified: App\TherapeuticRecord\Domain\Event\TreatmentModified
+                interaction_analysis_completed: App\InteractionAnalysis\Domain\Event\InteractionAnalysisCompleted
+                critical_interaction_detected: App\InteractionAnalysis\Domain\Event\CriticalInteractionDetected
+                interaction_analysis_updated: App\InteractionAnalysis\Domain\Event\InteractionAnalysisUpdated
+                new_critical_interaction_found: App\InteractionAnalysis\Domain\Event\NewCriticalInteractionFound
 
     # Bind l'interface EventStore a l'implementation PostgreSQL
     App\SharedKernel\EventSourcing\EventStore:
@@ -73,6 +77,10 @@ services:
         alias: App\InteractionAnalysis\Infrastructure\ACL\ThesaurusInteractionLookup
     App\InteractionAnalysis\Domain\Service\InteractionEngine:
         alias: App\InteractionAnalysis\Infrastructure\Service\ThesaurusInteractionEngine
+
+    # Interaction Analysis — Event Sourced repository
+    App\InteractionAnalysis\Domain\Port\InteractionReportRepositoryInterface:
+        alias: App\InteractionAnalysis\Infrastructure\Persistence\EventSourcedInteractionReportRepository
 
     # Drug Catalog — Thesaurus ANSM downloader + extractor
     App\DrugCatalog\Infrastructure\Http\ThesaurusDownloader:
@@ -130,6 +138,9 @@ when@test:
             public: true
         App\InteractionAnalysis\Domain\Service\InteractionEngine:
             alias: App\InteractionAnalysis\Infrastructure\Service\ThesaurusInteractionEngine
+            public: true
+        App\InteractionAnalysis\Domain\Port\InteractionReportRepositoryInterface:
+            alias: App\InteractionAnalysis\Infrastructure\Persistence\EventSourcedInteractionReportRepository
             public: true
 
         # Fixtures de test pour valider la configuration des bus CQRS

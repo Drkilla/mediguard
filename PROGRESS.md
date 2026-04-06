@@ -26,6 +26,16 @@
   - Infrastructure ACL : ThesaurusInteractionLookup (Drug Catalog → Interaction Analysis)
   - Infrastructure Service : ThesaurusInteractionEngine (lookup direct + via classes thérapeutiques + déduplication)
   - Tests : 8 unit + 6 integration (14 tests, 48 assertions)
+- [x] Cycle 2 : PatientInteractionReport Aggregate (Event Sourced)
+  - Aggregate : PatientInteractionReport (identifié par PatientId, un rapport par patient)
+  - Méthodes : analyze() (première analyse) + update() (re-analyse après changement de traitement)
+  - Domain Events : InteractionAnalysisCompleted, CriticalInteractionDetected, InteractionAnalysisUpdated, NewCriticalInteractionFound
+  - Completed/Updated portent la liste complète des interactions (reconstitution ES)
+  - Critical/NewCritical sont des events de notification (apply no-op, déclencheurs Phase 4)
+  - Détection de nouvelles CI/AD via comparaison des deduplication keys entre rapports
+  - Port : InteractionReportRepositoryInterface (save + ofPatientId)
+  - Infrastructure : EventSourcedInteractionReportRepository (append → flush → dispatch)
+  - Tests : 9 unit + 6 integration (15 tests, 50 assertions)
 
 ## Décisions d'architecture (ADR)
 - ADR 0001 : Dispatch events dans le repository (Option A), Outbox prévu Phase 4
@@ -36,6 +46,6 @@
 - Normalisation DCI : stratégie hybride FT ANSM (priorité) + regex fallback sur sels/hydrates
 
 ## Stats
-- Tests : 148 tests, 395 assertions
+- Tests : 163 tests, 445 assertions
 - PHP 8.5.4 / Symfony 7.4 LTS
 - PHPStan level 8

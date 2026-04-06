@@ -47,7 +47,7 @@ final class EventSourcedAlertRepository implements AlertRepositoryInterface
 
     public function ofId(AlertId $alertId): ?ClinicalAlert
     {
-        $stream = $this->eventStore->load($alertId->toString());
+        $stream = $this->eventStore->load($alertId->toString(), self::AGGREGATE_TYPE);
 
         if (0 === \count($stream)) {
             return null;

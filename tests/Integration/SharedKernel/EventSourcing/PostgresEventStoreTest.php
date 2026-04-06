@@ -60,7 +60,7 @@ final class PostgresEventStoreTest extends KernelTestCase
             expectedVersion: 0,
         );
 
-        $stream = $this->eventStore->load($patientId->toString());
+        $stream = $this->eventStore->load($patientId->toString(), 'PatientTherapeuticRecord');
         $events = iterator_to_array($stream);
 
         self::assertCount(2, $stream);
@@ -76,7 +76,7 @@ final class PostgresEventStoreTest extends KernelTestCase
     {
         $unknownId = PatientId::generate()->toString();
 
-        $stream = $this->eventStore->load($unknownId);
+        $stream = $this->eventStore->load($unknownId, 'PatientTherapeuticRecord');
 
         self::assertCount(0, $stream);
     }
@@ -154,7 +154,7 @@ final class PostgresEventStoreTest extends KernelTestCase
             expectedVersion: 0,
         );
 
-        $stream = $this->eventStore->load($patientId->toString());
+        $stream = $this->eventStore->load($patientId->toString(), 'PatientTherapeuticRecord');
         $events = iterator_to_array($stream);
 
         self::assertSame(

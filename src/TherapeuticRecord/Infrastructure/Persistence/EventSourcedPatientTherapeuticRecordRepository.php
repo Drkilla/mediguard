@@ -55,7 +55,7 @@ final class EventSourcedPatientTherapeuticRecordRepository implements PatientThe
 
     public function ofId(PatientId $patientId): ?PatientTherapeuticRecord
     {
-        $stream = $this->eventStore->load($patientId->toString());
+        $stream = $this->eventStore->load($patientId->toString(), self::AGGREGATE_TYPE);
 
         if (0 === \count($stream)) {
             return null;

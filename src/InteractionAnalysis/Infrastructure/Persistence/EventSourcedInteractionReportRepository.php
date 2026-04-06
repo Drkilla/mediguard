@@ -53,7 +53,7 @@ final class EventSourcedInteractionReportRepository implements InteractionReport
 
     public function ofPatientId(PatientId $patientId): ?PatientInteractionReport
     {
-        $stream = $this->eventStore->load($patientId->toString());
+        $stream = $this->eventStore->load($patientId->toString(), self::AGGREGATE_TYPE);
 
         if (0 === \count($stream)) {
             return null;

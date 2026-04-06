@@ -33,7 +33,11 @@ interface EventStore
     /**
      * Charge l'integralite du flux d'evenements d'un agregat, ordonne par version croissante.
      *
+     * Le filtrage par aggregateType garantit l'isolation entre deux Aggregates
+     * partageant le meme identifiant (ex: PatientTherapeuticRecord et
+     * PatientInteractionReport utilisent tous deux PatientId).
+     *
      * Retourne un EventStream vide si l'agregat n'existe pas.
      */
-    public function load(string $aggregateId): EventStream;
+    public function load(string $aggregateId, string $aggregateType): EventStream;
 }

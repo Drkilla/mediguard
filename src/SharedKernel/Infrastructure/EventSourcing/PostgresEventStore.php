@@ -35,7 +35,7 @@ final class PostgresEventStore implements EventStore
         $this->connection->beginTransaction();
 
         try {
-            $currentVersion = $this->currentVersion($aggregateId);
+            $currentVersion = $this->currentVersion($aggregateId, $aggregateType);
 
             if ($currentVersion !== $expectedVersion) {
                 throw ConcurrencyException::versionMismatch(
@@ -60,17 +60,21 @@ final class PostgresEventStore implements EventStore
         }
     }
 
-    public function load(string $aggregateId): EventStream
+    public function load(string $aggregateId, string $aggregateType): EventStream
     {
         /** @var list<array{event_name: string, event_payload: string, occurred_on: string}> $rows */
         $rows = $this->connection
             ->executeQuery(
                 sprintf(
                     'SELECT event_name, event_payload, occurred_on FROM %s '
-                    . 'WHERE aggregate_id = :aggregate_id ORDER BY event_version ASC',
+                    . 'WHERE aggregate_id = :aggregate_id AND aggregate_type = :aggregate_type '
+                    . 'ORDER BY event_version ASC',
                     self::TABLE,
                 ),
-                ['aggregate_id' => $aggregateId],
+                [
+                    'aggregate_id' => $aggregateId,
+                    'aggregate_type' => $aggregateType,
+                ],
             )
             ->fetchAllAssociative();
 
@@ -90,16 +94,19 @@ final class PostgresEventStore implements EventStore
         return new EventStream($events);
     }
 
-    private function currentVersion(string $aggregateId): int
+    private function currentVersion(string $aggregateId, string $aggregateType): int
     {
         /** @var int|false $maxVersion */
         $maxVersion = $this->connection
             ->executeQuery(
                 sprintf(
-                    'SELECT MAX(event_version) FROM %s WHERE aggregate_id = :aggregate_id',
+                    'SELECT MAX(event_version) FROM %s WHERE aggregate_id = :aggregate_id AND aggregate_type = :aggregate_type',
                     self::TABLE,
                 ),
-                ['aggregate_id' => $aggregateId],
+                [
+                    'aggregate_id' => $aggregateId,
+                    'aggregate_type' => $aggregateType,
+                ],
             )
             ->fetchOne();
 

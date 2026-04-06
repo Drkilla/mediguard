@@ -60,6 +60,11 @@
   - Wiring : services.yaml alias AlertRepositoryInterface, DomainEventSerializer slugs (alert_raised/acknowledged/overridden/resolved)
   - Messenger routing wildcard DomainEvent → async couvre les events Alert sans config supplémentaire
   - Tests : 6 integration (round-trip save/reload, cycle complet PENDING→RESOLVED, dispatch async)
+- [x] Cycle 3 : EventSubscriber CriticalInteractionDetected → RaiseAlert
+  - Command : RaiseAlertCommand (DTO: patientId, substanceA, substanceB, severity string, clinicalRisk)
+  - Handler : RaiseAlertHandler — ClinicalAlert::raise() + save, Severity::from() pour conversion string→enum
+  - EventSubscriber : OnCriticalInteractionRaiseAlert — écoute CriticalInteractionDetected sur event.bus, dispatch RaiseAlertCommand sur command.bus
+  - Tests : 4 unit handler (InMemoryAlertRepository) + 3 unit subscriber (SpyAlertCommandBus)
 
 ## Décisions d'architecture (ADR)
 - ADR 0001 : Dispatch events dans le repository (Option A), Outbox prévu Phase 4
@@ -70,6 +75,6 @@
 - Normalisation DCI : stratégie hybride FT ANSM (priorité) + regex fallback sur sels/hydrates
 
 ## Stats
-- Tests : 192 tests, 536 assertions
+- Tests : 199 tests, 554 assertions
 - PHP 8.5.4 / Symfony 7.4 LTS
 - PHPStan level 8

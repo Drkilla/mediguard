@@ -5,6 +5,9 @@
 ### Claude Code ###
 /.claude/
 
+### Symfony recipes ###
+/templates/
+
 ###> symfony/framework-bundle ###
 /.env.local
 /.env.local.php

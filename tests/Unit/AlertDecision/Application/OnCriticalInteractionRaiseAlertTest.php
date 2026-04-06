@@ -8,6 +8,7 @@ use App\AlertDecision\Application\Command\RaiseAlert\RaiseAlertCommand;
 use App\AlertDecision\Application\EventSubscriber\OnCriticalInteractionRaiseAlert;
 use App\DrugCatalog\Domain\Model\Severity;
 use App\InteractionAnalysis\Domain\Event\CriticalInteractionDetected;
+use App\InteractionAnalysis\Domain\Event\NewCriticalInteractionFound;
 use App\SharedKernel\Domain\PatientId;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
@@ -101,6 +102,32 @@ final class OnCriticalInteractionRaiseAlertTest extends TestCase
         \assert($command instanceof RaiseAlertCommand);
 
         self::assertSame('AD', $command->severity);
+    }
+
+    #[Test]
+    public function it_dispatches_raise_alert_on_new_critical_interaction_found(): void
+    {
+        $patientId = PatientId::generate();
+        $event = new NewCriticalInteractionFound(
+            $patientId,
+            'DOMPÉRIDONE',
+            'FLUCONAZOLE',
+            Severity::CI,
+            'Risque majore de troubles du rythme ventriculaire',
+        );
+
+        $this->subscriber->onNewCriticalInteractionFound($event);
+
+        $dispatched = $this->commandBus->dispatchedMessages();
+        self::assertCount(1, $dispatched);
+
+        $command = $dispatched[0];
+        \assert($command instanceof RaiseAlertCommand);
+        self::assertSame($patientId->toString(), $command->patientId);
+        self::assertSame('DOMPÉRIDONE', $command->substanceA);
+        self::assertSame('FLUCONAZOLE', $command->substanceB);
+        self::assertSame('CI', $command->severity);
+        self::assertSame('Risque majore de troubles du rythme ventriculaire', $command->clinicalRisk);
     }
 }
 

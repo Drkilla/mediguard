@@ -96,6 +96,16 @@ final class DrugReferenceMother
         );
     }
 
+    /** Domperidone — antiemetique (DCI accentuee dans la BDPM) */
+    public static function domperidone(): DrugReference
+    {
+        return DrugReference::create(
+            CISCode::fromString('60005555'),
+            'MOTILIUM 10 mg, comprime pellicule',
+            ActiveSubstance::fromString('Domperidone'),
+        );
+    }
+
     /** Simvastatine — statine hypolipemiante */
     public static function simvastatine(): DrugReference
     {

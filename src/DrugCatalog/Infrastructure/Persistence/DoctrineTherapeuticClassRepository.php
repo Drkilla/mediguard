@@ -6,6 +6,7 @@ namespace App\DrugCatalog\Infrastructure\Persistence;
 
 use App\DrugCatalog\Domain\Model\TherapeuticClassMember;
 use App\DrugCatalog\Domain\Port\TherapeuticClassRepositoryInterface;
+use App\SharedKernel\Domain\SubstanceNormalizer;
 use Doctrine\DBAL\Connection;
 
 /**
@@ -32,8 +33,8 @@ final readonly class DoctrineTherapeuticClassRepository implements TherapeuticCl
                 ON CONFLICT ON CONSTRAINT uniq_tcm_pair DO NOTHING
             SQL,
             [
-                'class_name' => mb_strtoupper(trim($member->className), 'UTF-8'),
-                'substance' => mb_strtoupper(trim($member->substance), 'UTF-8'),
+                'class_name' => SubstanceNormalizer::normalize($member->className),
+                'substance' => SubstanceNormalizer::normalize($member->substance),
             ],
         );
     }
@@ -44,10 +45,10 @@ final readonly class DoctrineTherapeuticClassRepository implements TherapeuticCl
         $rows = $this->connection->fetchFirstColumn(
             <<<'SQL'
                 SELECT class_name FROM therapeutic_class_members
-                WHERE substance = :s
+                WHERE upper(unaccent(substance)) = :s
                 ORDER BY class_name
             SQL,
-            ['s' => mb_strtoupper(trim($substance), 'UTF-8')],
+            ['s' => SubstanceNormalizer::normalize($substance)],
         );
 
         return $rows;
@@ -59,10 +60,10 @@ final readonly class DoctrineTherapeuticClassRepository implements TherapeuticCl
         $rows = $this->connection->fetchFirstColumn(
             <<<'SQL'
                 SELECT substance FROM therapeutic_class_members
-                WHERE class_name = :c
+                WHERE upper(unaccent(class_name)) = :c
                 ORDER BY substance
             SQL,
-            ['c' => mb_strtoupper(trim($className), 'UTF-8')],
+            ['c' => SubstanceNormalizer::normalize($className)],
         );
 
         return $rows;

@@ -212,7 +212,35 @@ final class ThesaurusInteractionEngineTest extends KernelTestCase
     }
 
     /**
-     * Cas 6 : Deduplication — meme interaction trouvee par deux chemins.
+     * Cas 6 : Normalisation des accents BDPM ↔ Thesaurus ANSM.
+     *
+     * La BDPM stocke DOMPÉRIDONE (accent), le Thesaurus DOMPERIDONE (sans accent).
+     * Le lookup doit fonctionner malgre le mismatch diacritique.
+     * DOMPÉRIDONE + FLUCONAZOLE = CI (contre-indication).
+     */
+    #[Test]
+    public function it_detects_interaction_despite_accent_mismatch_domperidone_fluconazole(): void
+    {
+        $domperidone = $this->treatment(DrugReferenceMother::domperidone());
+        $fluconazole = $this->treatment(DrugReferenceMother::fluconazole());
+
+        // Substance avec accent (comme la BDPM la fournit)
+        $existing = ActiveTreatments::empty()
+            ->withTreatment($domperidone, ['DOMPÉRIDONE'])
+            ->withTreatment($fluconazole, ['FLUCONAZOLE']);
+
+        $report = $this->engine->analyzeIncremental($this->patientId, $existing, $fluconazole);
+
+        self::assertFalse($report->isEmpty());
+        self::assertSame(1, $report->count());
+
+        $interaction = $report->detectedInteractions[0];
+        self::assertSame(Severity::CI, $interaction->severity);
+        self::assertSame(MatchType::DIRECT, $interaction->matchType);
+    }
+
+    /**
+     * Cas 7 : Deduplication — meme interaction trouvee par deux chemins.
      *
      * analyzeAll entre WARFARINE et FLUCONAZOLE ne remonte qu'une seule interaction,
      * meme si le lookup est tente dans les deux sens (W→F et F→W).
@@ -258,6 +286,13 @@ final class ThesaurusInteractionEngineTest extends KernelTestCase
             null, 'SIMVASTATINE', 'FLUCONAZOLE', Severity::PE,
             'Risque majore d\'effets indesirables concentration-dependants (rhabdomyolyse).',
             null, 'Ne pas depasser 20 mg/j de simvastatine ou utiliser une autre statine.',
+        ));
+
+        // Direct : DOMPERIDONE ↔ FLUCONAZOLE (CI) — sans accent dans le Thesaurus
+        $repo->save(new DrugInteraction(
+            null, 'DOMPERIDONE', 'FLUCONAZOLE', Severity::CI,
+            'Risque majore de troubles du rythme ventriculaire, notamment de torsades de pointes.',
+            null, 'Contre-indication.',
         ));
 
         // Via classe : ANTIVITAMINES K ↔ FLUCONAZOLE (PE)

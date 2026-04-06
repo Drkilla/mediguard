@@ -89,6 +89,24 @@
   - GET /api/drugs/search?q= (autocomplétion Drug Catalog)
   - Tests fonctionnels : 19 tests WebTestCase (status codes, JSON structure, bus intégration)
 
+## Phase 6 : Frontend React ✅
+- [x] Setup monorepo : React 18 + TypeScript + Vite + MUI 7 + TanStack Query v5
+- [x] 9 hooks TanStack Query (queries + mutations) mappés sur l'API REST
+- [x] 12 composants : DrugSearchBar (autocomplete debounce 300ms), AddTreatmentDialog, TreatmentList/Card, StopTreatmentDialog, ModifyPosologyDialog, InteractionPanel/Card (couleurs sévérité), AlertPanel/Card (state machine), OverrideDialog (min 50 chars), DisclaimerBanner
+- [x] Layout 3 colonnes : traitements | interactions | alertes
+- [x] Polling 3s sur interactions + alertes (worker async)
+- [x] Invalidation queries après chaque mutation
+- [x] CORS nginx : Access-Control-Allow-Origin localhost:5173
+
+## Bugfixes
+- [x] Normalisation accents BDPM/Thésaurus ANSM
+  - SubstanceNormalizer (SharedKernel) : strip diacritiques via ICU transliterator
+  - Extension PostgreSQL unaccent + requêtes SQL upper(unaccent()) dans DoctrineDrugInteractionRepository et DoctrineTherapeuticClassRepository
+  - Migration Version20260406000002 pour CREATE EXTENSION unaccent
+  - Test E2E : DOMPÉRIDONE (accent BDPM) + FLUCONAZOLE → CI détectée
+- [x] OnCriticalInteractionRaiseAlert : ajout handler NewCriticalInteractionFound (alertes sur update(), pas seulement analyze())
+- [x] Frontend : UserId UUID valide (DEMO_USER_ID) pour acknowledge/override/resolve
+
 ## Décisions d'architecture (ADR)
 - ADR 0001 : Dispatch events dans le repository (Option A), Outbox prévu Phase 4
 - EventStream typé array<int, DomainEvent>, jamais mixed
@@ -98,6 +116,7 @@
 - Normalisation DCI : stratégie hybride FT ANSM (priorité) + regex fallback sur sels/hydrates
 
 ## Stats
-- Tests : 231 tests, 612 assertions
+- Tests : 244 tests, 636 assertions
 - PHP 8.5.4 / Symfony 7.4 LTS
 - PHPStan level 8
+- Frontend : React 18 + TypeScript + Vite (25 source files)

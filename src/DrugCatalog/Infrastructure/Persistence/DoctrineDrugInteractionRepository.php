@@ -7,6 +7,7 @@ namespace App\DrugCatalog\Infrastructure\Persistence;
 use App\DrugCatalog\Domain\Model\DrugInteraction;
 use App\DrugCatalog\Domain\Model\Severity;
 use App\DrugCatalog\Domain\Port\DrugInteractionRepositoryInterface;
+use App\SharedKernel\Domain\SubstanceNormalizer;
 use Doctrine\DBAL\Connection;
 
 /**
@@ -36,8 +37,8 @@ final readonly class DoctrineDrugInteractionRepository implements DrugInteractio
                     recommendation = EXCLUDED.recommendation
             SQL,
             [
-                'substance_a' => mb_strtoupper(trim($interaction->substanceA)),
-                'substance_b' => mb_strtoupper(trim($interaction->substanceB)),
+                'substance_a' => SubstanceNormalizer::normalize($interaction->substanceA),
+                'substance_b' => SubstanceNormalizer::normalize($interaction->substanceB),
                 'severity' => $interaction->severity->value,
                 'clinical_risk' => $interaction->clinicalRisk,
                 'mechanism' => $interaction->mechanism,
@@ -51,11 +52,11 @@ final readonly class DoctrineDrugInteractionRepository implements DrugInteractio
         $row = $this->connection->fetchAssociative(
             <<<'SQL'
                 SELECT * FROM drug_interactions
-                WHERE (substance_a = :a AND substance_b = :b)
-                   OR (substance_a = :b AND substance_b = :a)
+                WHERE (upper(unaccent(substance_a)) = :a AND upper(unaccent(substance_b)) = :b)
+                   OR (upper(unaccent(substance_a)) = :b AND upper(unaccent(substance_b)) = :a)
                 LIMIT 1
             SQL,
-            ['a' => $substanceA, 'b' => $substanceB],
+            ['a' => SubstanceNormalizer::normalize($substanceA), 'b' => SubstanceNormalizer::normalize($substanceB)],
         );
 
         if (false === $row) {
@@ -71,10 +72,10 @@ final readonly class DoctrineDrugInteractionRepository implements DrugInteractio
         $rows = $this->connection->fetchAllAssociative(
             <<<'SQL'
                 SELECT * FROM drug_interactions
-                WHERE substance_a = :s OR substance_b = :s
+                WHERE upper(unaccent(substance_a)) = :s OR upper(unaccent(substance_b)) = :s
                 ORDER BY severity, substance_a, substance_b
             SQL,
-            ['s' => $substance],
+            ['s' => SubstanceNormalizer::normalize($substance)],
         );
 
         return array_map($this->hydrate(...), $rows);

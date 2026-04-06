@@ -45,6 +45,17 @@
   - Logger warning quand un médicament n'est pas trouvé dans le Drug Catalog (skip silencieux évité)
   - Tests : 4 unit handler (InMemory repos + StubEngine + SpyLogger) + 4 unit subscriber (SpyCommandBus)
 
+## Phase 4 : Alert & Decision 🔧
+- [x] Cycle 1 : ClinicalAlert Aggregate (Event Sourced)
+  - Aggregate : ClinicalAlert (identifié par AlertId UUID, machine à états)
+  - State machine : PENDING → ACKNOWLEDGED → OVERRIDDEN → RESOLVED
+  - Méthodes : raise() (factory), acknowledge(UserId), override(UserId, Justification), resolve(UserId)
+  - Value Objects : AlertId (UUID), AlertStatus (enum), Justification (min 50 chars, mb_strlen), Override (composite VO)
+  - Domain Events : AlertRaised, AlertAcknowledged, AlertOverridden, AlertResolved
+  - Exceptions : InvalidAlertTransitionException, AlertAlreadyResolvedException, InsufficientJustificationException
+  - Port : AlertRepositoryInterface (save + ofId)
+  - Tests : 15 unit (42 assertions) — toutes transitions valides/invalides + reconstitution ES
+
 ## Décisions d'architecture (ADR)
 - ADR 0001 : Dispatch events dans le repository (Option A), Outbox prévu Phase 4
 - EventStream typé array<int, DomainEvent>, jamais mixed
@@ -54,6 +65,6 @@
 - Normalisation DCI : stratégie hybride FT ANSM (priorité) + regex fallback sur sels/hydrates
 
 ## Stats
-- Tests : 171 tests, 472 assertions
+- Tests : 186 tests, 514 assertions
 - PHP 8.5.4 / Symfony 7.4 LTS
 - PHPStan level 8

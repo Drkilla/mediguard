@@ -18,6 +18,15 @@
 - [x] Import Thésaurus ANSM (interactions) — parser colonnaire pdftotext -layout, 3220 interactions importées
 - [x] Mapping classes thérapeutiques ↔ substances (1924 membres, 168 classes, 910 substances DCI normalisées)
 
+## Phase 3 : Interaction Analysis (Core Domain) 🔧
+- [x] Cycle 1 : InteractionEngine Domain Service
+  - Domain Model : MatchType, DetectedInteraction, ActiveTreatments, InteractionReport
+  - Domain Service : InteractionEngine interface (analyzeAll + analyzeIncremental)
+  - Port ACL : DrugInteractionLookupInterface
+  - Infrastructure ACL : ThesaurusInteractionLookup (Drug Catalog → Interaction Analysis)
+  - Infrastructure Service : ThesaurusInteractionEngine (lookup direct + via classes thérapeutiques + déduplication)
+  - Tests : 8 unit + 6 integration (14 tests, 48 assertions)
+
 ## Décisions d'architecture (ADR)
 - ADR 0001 : Dispatch events dans le repository (Option A), Outbox prévu Phase 4
 - EventStream typé array<int, DomainEvent>, jamais mixed
@@ -27,6 +36,6 @@
 - Normalisation DCI : stratégie hybride FT ANSM (priorité) + regex fallback sur sels/hydrates
 
 ## Stats
-- Tests : 134 tests, 347 assertions
+- Tests : 148 tests, 395 assertions
 - PHP 8.5.4 / Symfony 7.4 LTS
 - PHPStan level 8

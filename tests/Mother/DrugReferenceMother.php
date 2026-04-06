@@ -65,4 +65,44 @@ final class DrugReferenceMother
             ActiveSubstance::fromString('Amiodarone'),
         );
     }
+
+    /** Abrocitinib — inhibiteur de JAK */
+    public static function abrocitinib(): DrugReference
+    {
+        return DrugReference::create(
+            CISCode::fromString('60001111'),
+            'CIBINQO 100 mg, comprime pellicule',
+            ActiveSubstance::fromString('Abrocitinib'),
+        );
+    }
+
+    /** Amoxicilline — antibiotique beta-lactamine */
+    public static function amoxicilline(): DrugReference
+    {
+        return DrugReference::create(
+            CISCode::fromString('60002222'),
+            'AMOXICILLINE 500 mg, gelule',
+            ActiveSubstance::fromString('Amoxicilline'),
+        );
+    }
+
+    /** Omeprazole — inhibiteur de la pompe a protons */
+    public static function omeprazole(): DrugReference
+    {
+        return DrugReference::create(
+            CISCode::fromString('60003333'),
+            'MOPRAL 20 mg, gelule gastro-resistante',
+            ActiveSubstance::fromString('Omeprazole'),
+        );
+    }
+
+    /** Simvastatine — statine hypolipemiante */
+    public static function simvastatine(): DrugReference
+    {
+        return DrugReference::create(
+            CISCode::fromString('60004444'),
+            'ZOCOR 20 mg, comprime pellicule',
+            ActiveSubstance::fromString('Simvastatine'),
+        );
+    }
 }

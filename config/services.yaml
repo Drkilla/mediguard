@@ -68,6 +68,12 @@ services:
             $compoUrl: '%bdpm.compo_url%'
             $downloadDir: '%bdpm.download_dir%'
 
+    # Interaction Analysis — ports et services
+    App\InteractionAnalysis\Domain\Port\DrugInteractionLookupInterface:
+        alias: App\InteractionAnalysis\Infrastructure\ACL\ThesaurusInteractionLookup
+    App\InteractionAnalysis\Domain\Service\InteractionEngine:
+        alias: App\InteractionAnalysis\Infrastructure\Service\ThesaurusInteractionEngine
+
     # Drug Catalog — Thesaurus ANSM downloader + extractor
     App\DrugCatalog\Infrastructure\Http\ThesaurusDownloader:
         arguments:
@@ -117,6 +123,13 @@ when@test:
 
         App\DrugCatalog\Infrastructure\Import\PdfTextExtractor:
             alias: App\DrugCatalog\Infrastructure\Import\PdfToTextConverter
+            public: true
+
+        App\InteractionAnalysis\Domain\Port\DrugInteractionLookupInterface:
+            alias: App\InteractionAnalysis\Infrastructure\ACL\ThesaurusInteractionLookup
+            public: true
+        App\InteractionAnalysis\Domain\Service\InteractionEngine:
+            alias: App\InteractionAnalysis\Infrastructure\Service\ThesaurusInteractionEngine
             public: true
 
         # Fixtures de test pour valider la configuration des bus CQRS

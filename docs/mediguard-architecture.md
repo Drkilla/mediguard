@@ -165,58 +165,84 @@ PatientTherapeuticRecord (Aggregate Root)
 
 ### 3.3 Interaction Analysis (Core Domain — Le cœur du moteur)
 
-**Aggregate: InteractionReport**
+**Value Objects (Cycle 1 — implémentés) :**
 
 ```
-InteractionReport (Aggregate Root)
-├── ReportId (VO)
-├── PatientId (VO)
-├── AnalyzedAt (VO)
-├── TriggerEvent (VO: quel événement a déclenché l'analyse)
-├── DetectedInteractions: Collection<DetectedInteraction>
-│   ├── InteractionId (VO)
-│   ├── DrugPairOrClass (VO: substance A + substance B ou classe)
-│   ├── Severity (VO: ContraIndication | Discouraged | Precaution | TakeIntoAccount)
-│   ├── Mechanism (VO: description, CYP impliqué si applicable)
-│   ├── ClinicalRisk (VO: description du risque)
-│   └── Recommendation (VO: conduite à tenir)
-├── DetectedRedundancies: Collection<TherapeuticRedundancy>
-│   ├── RedundancyId (VO)
-│   ├── ATCClass (VO)
-│   └── InvolvedTreatments (VO[])
-└── RiskScore (VO: calculated global risk)
+ActiveTreatments (VO)
+├── entries: list<{treatment: Treatment, substances: list<string>}>
+├── allNormalizedSubstances(): list<string>  (flat, dédupliqué)
+├── substancesFor(Treatment): list<string>
+├── withTreatment(Treatment, list<string>): self  (immutable)
+├── count(), isEmpty()
+
+DetectedInteraction (VO)
+├── substanceA: string (DCI normalisée)
+├── substanceB: string (DCI normalisée)
+├── severity: Severity (CI | AD | PE | APEC, réutilise DrugCatalog)
+├── clinicalRisk: string
+├── mechanism: ?string
+├── recommendation: string
+├── matchType: MatchType (DIRECT | VIA_CLASS_A | VIA_CLASS_B | VIA_BOTH_CLASSES)
+├── classNameA: ?string (si matchType implique la classe de substanceA)
+├── classNameB: ?string (si matchType implique la classe de substanceB)
+└── deduplicationKey(): string (paire triée + sévérité, symétrique)
+
+InteractionReport (VO — sera promu Aggregate au Cycle 2)
+├── patientId: PatientId
+├── analyzedAt: DateTimeImmutable
+├── detectedInteractions: list<DetectedInteraction>
+├── maxSeverity(): ?Severity (CI > AD > PE > APEC)
+├── hasCriticalInteraction(): bool (CI ou AD)
+├── count(), isEmpty()
+
+MatchType (enum)
+├── DIRECT          — lookup substance ↔ substance
+├── VIA_CLASS_A     — substanceA appartient à une classe, interaction classe ↔ substanceB
+├── VIA_CLASS_B     — substanceB appartient à une classe, interaction substanceA ↔ classe
+└── VIA_BOTH_CLASSES — les deux substances passent par leurs classes respectives
 ```
 
-**Domain Service: InteractionEngine**
+**Domain Service: InteractionEngine (interface)**
 
 ```php
 interface InteractionEngine
 {
-    /**
-     * Analyse toutes les interactions entre les traitements actifs d'un patient.
-     * Utilise le Drug Catalog (ACL) pour récupérer les données d'interaction.
-     */
-    public function analyzeAll(
-        ActiveTreatments $treatments
-    ): InteractionReport;
-
-    /**
-     * Analyse incrémentale : nouveau traitement vs existants.
-     */
-    public function analyzeIncremental(
-        ActiveTreatments $existing,
-        Treatment $newTreatment
-    ): InteractionReport;
+    public function analyzeAll(PatientId $patientId, ActiveTreatments $treatments): InteractionReport;
+    public function analyzeIncremental(PatientId $patientId, ActiveTreatments $existing, Treatment $newTreatment): InteractionReport;
 }
 ```
+
+**Port ACL : DrugInteractionLookupInterface**
+
+```php
+interface DrugInteractionLookupInterface
+{
+    public function findDirectInteraction(string $substanceA, string $substanceB): ?DetectedInteraction;
+    public function findClassesForSubstance(string $substance): array;
+    public function findInteractionsByClass(string $className): array;
+}
+```
+
+**Infrastructure — ACL & Engine (Cycle 1 — implémentés) :**
+
+- `ThesaurusInteractionLookup` — ACL entre Drug Catalog (supporting) et Interaction Analysis (core).
+  Traduit DrugInteraction (read model) → DetectedInteraction (VO du core).
+- `ThesaurusInteractionEngine` — Implémentation concrète du moteur.
+  Algorithme pour chaque paire (subA, subB) de traitements différents :
+  1. Lookup direct subA ↔ subB
+  2. Classes de subA → interaction classe ↔ subB (VIA_CLASS_A)
+  3. Classes de subB → interaction subA ↔ classe (VIA_CLASS_B)
+  4. Classes de subA × classes de subB → classe ↔ classe (VIA_BOTH_CLASSES)
+  Déduplication par clé symétrique (paire triée + sévérité).
 
 **Invariants :**
 - Chaque ajout/modification de traitement déclenche une analyse
 - Le severity level vient du Thésaurus ANSM, jamais inventé
 - Les interactions substance/substance ET classe/substance sont vérifiées
-- Les redondances thérapeutiques (même classe ATC) sont détectées
+- Une même interaction trouvée par plusieurs chemins ne remonte qu'une seule fois
+- Les redondances thérapeutiques (même classe ATC) seront détectées (Cycle futur)
 
-**Domain Events :**
+**Domain Events (Cycle 2+) :**
 - `InteractionAnalysisCompleted { reportId, patientId, interactionCount, maxSeverity }`
 - `CriticalInteractionDetected { reportId, drugA, drugB, severity: ContraIndication }`
 - `TherapeuticRedundancyFound { reportId, atcClass, involvedDrugs[] }`
@@ -525,25 +551,19 @@ src/
 ├── InteractionAnalysis/               # BC: Interaction Analysis (CORE)
 │   ├── Domain/
 │   │   ├── Model/
-│   │   │   ├── InteractionReport.php            # Aggregate Root
-│   │   │   ├── ReportId.php                     # VO
-│   │   │   ├── DetectedInteraction.php          # VO
-│   │   │   ├── InteractionSeverity.php          # VO (enum)
-│   │   │   ├── ClinicalRisk.php                 # VO
-│   │   │   ├── CYPMechanism.php                 # VO
-│   │   │   ├── TherapeuticRedundancy.php        # VO
-│   │   │   └── RiskScore.php                    # VO
-│   │   ├── Event/
+│   │   │   ├── ActiveTreatments.php             # VO (collection immutable Treatment → substances DCI)
+│   │   │   ├── DetectedInteraction.php          # VO (interaction détectée + matchType)
+│   │   │   ├── InteractionReport.php            # VO (Cycle 1), promu Aggregate Cycle 2
+│   │   │   └── MatchType.php                    # VO (enum: DIRECT, VIA_CLASS_A/B, VIA_BOTH_CLASSES)
+│   │   ├── Event/                               # (Cycle 2+)
 │   │   │   ├── InteractionAnalysisCompleted.php
 │   │   │   ├── CriticalInteractionDetected.php
 │   │   │   └── TherapeuticRedundancyFound.php
 │   │   ├── Port/
-│   │   │   ├── InteractionReportRepositoryInterface.php
 │   │   │   └── DrugInteractionLookupInterface.php  # ACL vers Drug Catalog
 │   │   └── Service/
-│   │       ├── InteractionEngine.php            # Domain Service (interface)
-│   │       └── RiskScoreCalculator.php          # Domain Service
-│   ├── Application/
+│   │       └── InteractionEngine.php            # Domain Service (interface)
+│   ├── Application/                             # (Cycle 2+)
 │   │   ├── Command/
 │   │   │   └── AnalyzePatientInteractions/
 │   │   └── EventSubscriber/
@@ -552,9 +572,9 @@ src/
 │   └── Infrastructure/
 │       ├── Persistence/
 │       ├── ACL/
-│       │   └── ANSMDrugInteractionLookup.php    # Adapter pour DrugInteractionLookupInterface
+│       │   └── ThesaurusInteractionLookup.php   # ACL : DrugInteraction → DetectedInteraction
 │       └── Service/
-│           └── ThesaurusInteractionEngine.php   # Implémentation concrète
+│           └── ThesaurusInteractionEngine.php   # Moteur : direct + via classes + déduplication
 │
 ├── AlertDecision/                     # BC: Alert & Decision
 │   ├── Domain/

@@ -6,10 +6,8 @@ namespace App\Tests\Unit\AlertDecision\Application;
 
 use App\AlertDecision\Application\Command\RaiseAlert\RaiseAlertCommand;
 use App\AlertDecision\Application\Command\RaiseAlert\RaiseAlertHandler;
-use App\AlertDecision\Domain\Model\AlertId;
 use App\AlertDecision\Domain\Model\AlertStatus;
 use App\AlertDecision\Domain\Model\ClinicalAlert;
-use App\AlertDecision\Domain\Port\AlertRepositoryInterface;
 use App\SharedKernel\Domain\PatientId;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
@@ -121,36 +119,5 @@ final class RaiseAlertHandlerTest extends TestCase
         $alert = \reset($alerts);
         \assert($alert instanceof ClinicalAlert);
         self::assertSame(AlertStatus::PENDING, $alert->status());
-    }
-}
-
-// -----------------------------------------------------------------------
-// InMemory — stocke les alertes en memoire pour les tests
-// -----------------------------------------------------------------------
-
-/**
- * @internal Test double — InMemory repository pour ClinicalAlert
- */
-final class InMemoryAlertRepository implements AlertRepositoryInterface
-{
-    /** @var array<string, ClinicalAlert> */
-    private array $alerts = [];
-
-    public function save(ClinicalAlert $alert): void
-    {
-        $this->alerts[$alert->aggregateId()] = $alert;
-    }
-
-    public function ofId(AlertId $alertId): ?ClinicalAlert
-    {
-        return $this->alerts[$alertId->toString()] ?? null;
-    }
-
-    /**
-     * @return array<string, ClinicalAlert>
-     */
-    public function all(): array
-    {
-        return $this->alerts;
     }
 }

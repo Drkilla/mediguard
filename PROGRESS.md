@@ -65,6 +65,11 @@
   - Handler : RaiseAlertHandler — ClinicalAlert::raise() + save, Severity::from() pour conversion string→enum
   - EventSubscriber : OnCriticalInteractionRaiseAlert — écoute CriticalInteractionDetected sur event.bus, dispatch RaiseAlertCommand sur command.bus
   - Tests : 4 unit handler (InMemoryAlertRepository) + 3 unit subscriber (SpyAlertCommandBus)
+- [x] Cycle 4 : Handlers CQRS (AcknowledgeAlert, OverrideAlert, ResolveAlert)
+  - 3 commandes DTO : AcknowledgeAlertCommand, OverrideAlertCommand, ResolveAlertCommand
+  - 3 handlers command.bus : load alert → mutation → save (même pattern AddTreatmentHandler)
+  - InMemoryAlertRepository extrait en fichier partagé pour les tests
+  - Tests : 11 unit (acknowledge 3, override 4, resolve 4 — happy path + erreurs + unknown alert)
 
 ## Décisions d'architecture (ADR)
 - ADR 0001 : Dispatch events dans le repository (Option A), Outbox prévu Phase 4
@@ -75,6 +80,6 @@
 - Normalisation DCI : stratégie hybride FT ANSM (priorité) + regex fallback sur sels/hydrates
 
 ## Stats
-- Tests : 199 tests, 554 assertions
+- Tests : 210 tests, 569 assertions
 - PHP 8.5.4 / Symfony 7.4 LTS
 - PHPStan level 8

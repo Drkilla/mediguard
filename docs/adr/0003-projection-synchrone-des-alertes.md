@@ -1,6 +1,6 @@
 # ADR 0003 — Projection synchrone des alertes patient
 
-**Statut** : Proposé
+**Statut** : Accepté
 **Date** : 2026-12-25
 
 ## Contexte

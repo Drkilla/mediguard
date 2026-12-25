@@ -48,7 +48,7 @@ final class EventSourcedAlertRepositoryTest extends KernelTestCase
         $this->asyncTransport = $transport;
         $this->connection = $connection;
 
-        $this->connection->executeStatement('TRUNCATE TABLE event_store RESTART IDENTITY');
+        $this->connection->executeStatement('TRUNCATE TABLE event_store, patient_alerts RESTART IDENTITY');
         $this->asyncTransport->reset();
     }
 

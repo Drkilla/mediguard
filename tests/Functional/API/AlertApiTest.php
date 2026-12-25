@@ -118,6 +118,50 @@ final class AlertApiTest extends WebTestCase
     }
 
     #[Test]
+    public function acknowledged_alert_stays_listed_with_its_new_status(): void
+    {
+        $patientId = Uuid::v4()->toRfc4122();
+        $alertId = $this->raiseAlert($patientId);
+
+        $this->changeAlert($alertId, 'acknowledge');
+
+        self::assertSame([[$alertId, 'ACKNOWLEDGED']], $this->listedAlerts($patientId));
+    }
+
+    #[Test]
+    public function overridden_and_resolved_alerts_are_no_longer_listed(): void
+    {
+        $patientId = Uuid::v4()->toRfc4122();
+        $overridden = $this->raiseAlert($patientId);
+        $resolved = $this->raiseAlert($patientId);
+        $pending = $this->raiseAlert($patientId);
+
+        $this->changeAlert($overridden, 'override', [
+            'justification' => 'Patient sous surveillance renforcee, rapport benefice/risque favorable apres evaluation clinique complete',
+        ]);
+        $this->changeAlert($resolved, 'resolve');
+
+        self::assertSame([[$pending, 'PENDING']], $this->listedAlerts($patientId));
+    }
+
+    #[Test]
+    public function alerts_of_another_patient_are_not_listed(): void
+    {
+        $patientId = Uuid::v4()->toRfc4122();
+        $this->raiseAlert();
+        $first = $this->raiseAlert($patientId);
+        $second = $this->raiseAlert($patientId);
+
+        self::assertSame([[$second, 'PENDING'], [$first, 'PENDING']], $this->listedAlerts($patientId));
+    }
+
+    #[Test]
+    public function get_patient_alerts_with_an_invalid_identifier_returns_empty_array(): void
+    {
+        self::assertSame([], $this->listedAlerts('inconnu'));
+    }
+
+    #[Test]
     public function get_patient_alerts_for_unknown_patient_returns_empty_array(): void
     {
         $this->client->request('GET', sprintf('/api/patients/%s/alerts', Uuid::v4()->toRfc4122()));
@@ -126,6 +170,32 @@ final class AlertApiTest extends WebTestCase
 
         $alerts = json_decode((string) $this->client->getResponse()->getContent(), true);
         self::assertSame([], $alerts);
+    }
+
+    /**
+     * @param array<string, string> $payload
+     */
+    private function changeAlert(string $alertId, string $transition, array $payload = []): void
+    {
+        $this->client->request('POST', sprintf('/api/alerts/%s/%s', $alertId, $transition), [], [], [
+            'CONTENT_TYPE' => 'application/json',
+        ], (string) json_encode(['userId' => Uuid::v4()->toRfc4122()] + $payload));
+
+        self::assertResponseStatusCodeSame(200);
+    }
+
+    /**
+     * @return list<array{string, string}>
+     */
+    private function listedAlerts(string $patientId): array
+    {
+        $this->client->request('GET', sprintf('/api/patients/%s/alerts', $patientId));
+        self::assertResponseStatusCodeSame(200);
+
+        /** @var list<array{alertId: string, status: string}> $alerts */
+        $alerts = json_decode((string) $this->client->getResponse()->getContent(), true);
+
+        return array_map(static fn (array $alert): array => [$alert['alertId'], $alert['status']], $alerts);
     }
 
     private function raiseAlert(?string $patientId = null): string

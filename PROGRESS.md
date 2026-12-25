@@ -76,7 +76,7 @@
   - Nelmio ApiDoc Bundle (Swagger UI sur /api/doc)
   - Commandes manquantes : StopTreatmentCommand/Handler, ModifyPosologyCommand/Handler
   - Query DTOs + Handlers : GetActiveTreatments, GetPatientInteractions, GetPatientAlerts
-  - GetPatientAlertsHandler : scan EventStore MVP (TODO: projection dénormalisée patient_alerts)
+  - GetPatientAlertsHandler : lecture de la projection patient_alerts, tenue à jour dans la transaction de l'EventStore (ADR 0003)
   - Read DTOs : TreatmentReadModel, InteractionReadModel, AlertReadModel, DrugSearchResult
   - 10 controllers REST dans src/UI/Http/Controller/ avec attributs OA\ Swagger
   - POST /api/patients/{patientId}/treatments (AddTreatment, 201)

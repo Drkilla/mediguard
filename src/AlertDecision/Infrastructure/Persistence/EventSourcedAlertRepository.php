@@ -7,8 +7,10 @@ namespace App\AlertDecision\Infrastructure\Persistence;
 use App\AlertDecision\Domain\Model\AlertId;
 use App\AlertDecision\Domain\Model\ClinicalAlert;
 use App\AlertDecision\Domain\Port\AlertRepositoryInterface;
+use App\AlertDecision\Infrastructure\Projection\PatientAlertsProjector;
 use App\SharedKernel\EventSourcing\EventStore;
 use App\SharedKernel\EventSourcing\EventStream;
+use Doctrine\DBAL\Connection;
 use Symfony\Component\DependencyInjection\Attribute\Target;
 use Symfony\Component\Messenger\MessageBusInterface;
 
@@ -20,6 +22,8 @@ final class EventSourcedAlertRepository implements AlertRepositoryInterface
         private readonly EventStore $eventStore,
         #[Target('eventBus')]
         private readonly MessageBusInterface $eventBus,
+        private readonly Connection $connection,
+        private readonly PatientAlertsProjector $projector,
     ) {
     }
 
@@ -31,12 +35,18 @@ final class EventSourcedAlertRepository implements AlertRepositoryInterface
             return;
         }
 
-        $this->eventStore->append(
-            $alert->aggregateId(),
-            self::AGGREGATE_TYPE,
-            new EventStream($uncommitted),
-            $alert->aggregateVersion(),
-        );
+        $this->connection->transactional(function () use ($alert, $uncommitted): void {
+            $this->eventStore->append(
+                $alert->aggregateId(),
+                self::AGGREGATE_TYPE,
+                new EventStream($uncommitted),
+                $alert->aggregateVersion(),
+            );
+
+            foreach ($uncommitted as $event) {
+                $this->projector->project($event);
+            }
+        });
 
         $alert->flushEvents();
 
